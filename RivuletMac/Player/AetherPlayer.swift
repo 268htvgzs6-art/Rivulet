@@ -613,6 +613,7 @@ final class AetherPlayer: ObservableObject {
         options.audioShaping = Self.audioShaping()
         // Read ahead as far as the engine's disk budget allows.
         options.forwardBufferSegments = .max
+        options.sessionCacheByteBudget = PlaybackDiskBudget.sessionCacheBytes
         // Engine takes it only for SDR below the screen's size and switches it off if it can't keep up.
         options.upscalesLowResolutionVideo = UserDefaults.standard.bool(forKey: Self.upscaleKey)
 

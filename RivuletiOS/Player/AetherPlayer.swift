@@ -646,6 +646,7 @@ final class AetherPlayer: ObservableObject {
         options.audioShaping = Self.audioShaping()
         // Read ahead as far as the engine's disk budget allows.
         options.forwardBufferSegments = .max
+        options.sessionCacheByteBudget = PlaybackDiskBudget.sessionCacheBytes
         // Engine takes it only for SDR below the screen's size and switches it off if it can't keep up.
         options.upscalesLowResolutionVideo = UserDefaults.standard.bool(forKey: Self.upscaleKey)
 
@@ -991,6 +992,14 @@ final class AetherPlayer: ObservableObject {
             pictureInPictureSource = AVPictureInPictureController.ContentSource(playerLayer: layer)
         } else if pictureInPictureSource != nil {
             pictureInPictureSource = nil
+        }
+    }
+
+    /// Leaving the app drops a stopped title's kept read-ahead (#777): it only serves an in-app Resume.
+    static func discardsKeptCacheInBackground() {
+        NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification,
+                                               object: nil, queue: nil) { _ in
+            AetherEngine.discardRetainedSessionCache()
         }
     }
 
