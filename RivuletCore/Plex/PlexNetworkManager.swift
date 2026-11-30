@@ -3487,7 +3487,7 @@ class PlexNetworkManager: NSObject, @unchecked Sendable {
 
 // MARK: - URLSessionDelegate (SSL Certificate Handling)
 
-extension PlexNetworkManager: URLSessionDelegate {
+extension PlexNetworkManager: URLSessionTaskDelegate {
     /// Handle SSL certificate challenges for self-signed certificates
     nonisolated func urlSession(
         _ session: URLSession,
@@ -3495,6 +3495,13 @@ extension PlexNetworkManager: URLSessionDelegate {
         completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void
     ) {
         PlexCertificateDelegate.answer(challenge, completionHandler: completionHandler)
+    }
+
+    nonisolated func urlSession(
+        _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void
+    ) {
+        completionHandler(PlexCertificateDelegate.redirected(request, from: response.url))
     }
 }
 
