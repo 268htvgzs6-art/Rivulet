@@ -273,6 +273,8 @@ final class MediaItemDetailPageViewController: UIViewController {
         super.viewWillDisappear(animated)
         themeVideo.setActive(false)
         ThemeMusic.shared.refresh()
+        // Closing: have Home's Continue Watching current by the time the page behind shows.
+        if isBeingDismissed { Task { await PlexDataStore.shared.refreshContinueWatchingIfStale() } }
     }
 
     @objc private func dismissSelf() { dismiss(animated: true) }

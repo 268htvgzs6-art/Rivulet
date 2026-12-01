@@ -750,7 +750,11 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
     var plexTranscodeStop: (String, String, String) async -> Void = {
         await PlexNetworkManager.shared.stopTranscodeSession(serverURL: $0, authToken: $1, sessionId: $2)
     }
+    /// Runs once the stop report is answered. Continue Watching is asked for at once. The full
+    /// refresh keeps its two seconds (fork): Home's banner and the pages read a title's position
+    /// when it is posted, and nothing asks again for them if the server was not ready yet.
     var plexPlaybackRefresh: () async -> Void = {
+        Task { await PlexDataStore.shared.refreshContinueWatchingBeforeReturn() }
         try? await Task.sleep(for: .seconds(2))
         NotificationCenter.default.post(name: .plexDataNeedsRefresh, object: nil)
     }
