@@ -24,7 +24,8 @@ nonisolated enum ProviderIntroDB {
         enabled: Bool = UserDefaults.standard.bool(forKey: "useIntroDB"),
         episode: () async -> EpisodeKey?,
         lookup: @Sendable (EpisodeKey) async -> [PlexMarker] = {
-            await IntroDBClient().markers(imdbID: $0.seriesIMDbID, season: $0.season, episode: $0.episode, duration: $0.duration)
+            // The fork keeps introdb.app as the only lookup (no TheIntroDB, #754), so no duration goes with it.
+            await IntroDBClient().markers(imdbID: $0.seriesIMDbID, season: $0.season, episode: $0.episode)
         }
     ) async -> [PlaybackMarker] {
         let present = Set(markers.map(\.kind))
