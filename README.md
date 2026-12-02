@@ -1,6 +1,12 @@
-## About this fork (1.6.5)
+## About this fork (1.6.6)
 
 This is a community fork of [l984-451/Rivulet](https://github.com/l984-451/Rivulet), based on Rivulet 1.3.1 (129). It is not affiliated with or endorsed by Rivulet's author, and the upstream repository remains the official app. Each change is its own commit, so it can be offered upstream on its own.
+
+Changes in 1.6.6:
+
+- Dolby Vision: Settings > Playback > Dolby Vision picks how Profile 7 plays (upstream #811). Fork default: a dual-layer build with nothing saved stays on Dual Layer, as the old toggle did
+- From upstream 1.4.0 (135): AetherEngine 7.78.0 with the libass font rebuild, a 4 GiB read-ahead cap (#777), HDR transcodes without the keyframe-only variant and with the TV's mode kept on a switch to a transcode (#734), the Plex token dropped on a cross-host or HTTP redirect, the Jellyfin token sent with external subtitles (#787), DTS:X labelled correctly, a no-language subtitle pick that keeps the saved choice (#802), and Down on a detail page waiting for its rows (#773)
+- IntroDB for Jellyfin and Emby episodes (upstream #737), introdb.app only and behind the existing Community Marker Database switch, which stays off by default. Server markers (such as Jellyfin's Intro Skipper segments) always win
 
 Changes in 1.6.5:
 

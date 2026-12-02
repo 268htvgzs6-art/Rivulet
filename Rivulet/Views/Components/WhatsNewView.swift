@@ -155,6 +155,19 @@ struct WhatsNewView: View {
     // MARK: - Changelog Data
 
     static let changelogs: [(version: String, features: [String])] = [
+        ("1.6.6 (138)", [
+            "> This is a community fork of Rivulet, not an official Rivulet release. Changes since 1.6.5 (137) are below.",
+            "Settings > Playback > Dolby Vision chooses how Profile 7 plays: Dual Layer (as before), FEL Curves, Standard or HDR10",
+            "HDR titles the server converts no longer play as a black screen, also when you change quality during playback",
+            "A film keeps at most 4 GB on the Apple TV while it plays",
+            "Jellyfin: separate subtitle files load",
+            "Plex: your sign-in is no longer passed on when a server redirects elsewhere",
+            "DTS:X is no longer labelled DTS-HD MA",
+            "A subtitle track with no language no longer changes your saved subtitle choice",
+            "Detail pages no longer go blank when you press Down right away",
+            "Jellyfin and Emby: the Community Marker Database switch in Settings > Playback can now fill skip times your server lacks. It stays off unless you turn it on",
+            "Updated AetherEngine to 7.78.0",
+        ]),
         ("1.6.5 (137)", [
             "> This is a community fork of Rivulet, not an official Rivulet release. Changes since 1.6 (136) are below.",
             "Swipe to scrub works while the video is paused, as in Apple's player, and Select after a scrub jumps there and plays",
