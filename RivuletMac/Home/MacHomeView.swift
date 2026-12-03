@@ -31,7 +31,7 @@ struct MacHomeView: View {
         // Home shown again: the row should already be the server's.
         .task { await browse.refreshContinueWatchingIfStale() }
         .task(id: [String(showHero)] + HeroSources.sources.map(\.rawValue) + browse.shelves.map(\.id)
-                   + browse.hiddenSidebarLibraries.sorted()) {
+                   + browse.hiddenSidebarLibraries.sorted() + ["\(browse.heroRefreshes)"]) {
             guard showHero else { return }
             trending = await browse.trendingHeroItems()
             if HeroSources.isOn(.watchlist) { watchlist = await browse.watchlistHeroItems() }
