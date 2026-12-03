@@ -4151,6 +4151,17 @@ final class PlexHomeViewController: UIViewController {
         sectionsSnapshot.first(where: { $0.id == id })
     }
 
+    /// Who a shelf tile is, by item and server: what a press checks against the tile on screen.
+    static func shelfIdentity(_ section: HomeSectionData, at index: Int) -> String? {
+        guard index >= 0 else { return nil }
+        switch section.kind {
+        case .watchlist: return section.watchlistItems[safe: index]?.id
+        case .searchPeople: return section.people[safe: index].map { "\($0.providerID)|\($0.id)" }
+        case .liveChannels: return section.liveCards[safe: index]?.id
+        default: return section.items[safe: index].map { "\($0.ref.providerID)|\($0.ref.itemID)" }
+        }
+    }
+
     private func shelfRealCount(_ section: HomeSectionData) -> Int {
         switch section.kind {
         case .watchlist: section.watchlistItems.count
@@ -4207,6 +4218,13 @@ final class PlexHomeViewController: UIViewController {
         cell.onFocusItem = { [weak self] itemIndex in
             self?.shelfTileFocused(sectionID: sectionID, itemIndex: itemIndex)
         }
+        cell.liveIdentity = { [weak self] index in
+            self?.shelfSection(id: sectionID).flatMap { Self.shelfIdentity($0, at: index) }
+        }
+        cell.onStale = { [weak self, weak cell] in
+            guard let self, let cell else { return }
+            self.configureShelfRow(cell, sectionID: sectionID)
+        }
         cell.onOffsetChanged = { [weak self] offset in
             self?.shelfOffsets[sectionID] = offset
         }
@@ -4218,19 +4236,22 @@ final class PlexHomeViewController: UIViewController {
             realCount: shelfRealCount(section),
             hasSkeleton: paginationStates[section.id]?.isLoadingMore == true,
             contentToken: shelfContentToken(section),
-            initialOffset: shelfOffsets[sectionID] ?? 0
+            initialOffset: shelfOffsets[sectionID] ?? 0,
+            identities: (0..<shelfRealCount(section)).compactMap { Self.shelfIdentity(section, at: $0) }
         )
         if section.kind == .liveChannels, let inner = cell.rowCollectionView {
             for case let card as LiveCardCell in inner.visibleCells {
                 guard let path = inner.indexPath(for: card), path.item < section.liveCards.count else { continue }
                 card.configure(section.liveCards[path.item])
             }
+            cell.recordVisibleTileIdentities()
         }
     }
 
     /// Binds a row's tile provider to a captured section value, so the row's count and its tiles come
     /// from one snapshot. A live lookup disagreed with the row's `realCount` and left skeletons mid-row.
     private func bindShelfCellProvider(_ cell: ShelfRowCell, section: HomeSectionData) {
+        cell.tileIdentity = { Self.shelfIdentity(section, at: $0) }
         cell.cellProvider = { [weak self] innerCV, indexPath in
             self?.shelfItemCell(in: innerCV, at: indexPath, section: section)
                 ?? innerCV.dequeueReusableCell(withReuseIdentifier: PosterCell.reuseID, for: indexPath)
@@ -4258,7 +4279,8 @@ final class PlexHomeViewController: UIViewController {
                 cell.animateRemoval(at: pending.index,
                                     newRealCount: shelfRealCount(section),
                                     newSkeleton: paginationStates[section.id]?.isLoadingMore == true,
-                                    contentToken: shelfContentToken(section))
+                                    contentToken: shelfContentToken(section),
+                                    identities: (0..<shelfRealCount(section)).compactMap { Self.shelfIdentity(section, at: $0) })
             } else {
                 configureShelfRow(cell, sectionID: section.id)
             }
@@ -4753,7 +4775,7 @@ final class PlexHomeViewController: UIViewController {
 
     private static func presentDeleteConfirmation(_ item: MediaItem, message: String, provider: any MediaProvider,
                                                   from presenter: UIViewController) {
-        let alert = UIAlertController(title: String(localized: "Delete \u{201C}\(item.title)\u{201D}?"), message: message,
+        let alert = UIAlertController(title: item.deletePromptTitle, message: message,
                                       preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: String(localized: "Delete"), style: .destructive) { [weak presenter] _ in
             Task { @MainActor in
