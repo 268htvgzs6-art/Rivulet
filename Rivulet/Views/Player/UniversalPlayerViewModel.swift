@@ -2347,6 +2347,8 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
             }
 
         case .aether(let url, let headers):
+            // False once the item's one switch is spent, so the file's own error is what surfaces.
+            let canFallBack = planHasHLSFallback(plan) && !hasSwitchedRoute && !isStacked
             let aetherURL = streamURL ?? url
             let aetherHeaders = streamHeaders.isEmpty ? (headers ?? rivuletDirectPlayHeaders()) : streamHeaders
             // And from a transcode back to the file.
@@ -2371,7 +2373,7 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
                     url: aetherURL,
                     headers: aetherHeaders,
                     startTime: startTime,
-                    yieldsToRefusal: planHasHLSFallback(plan) && !isStacked
+                    yieldsToRefusal: canFallBack
                 )
                 guard stops == stopCount, generation == itemGeneration, !Task.isCancelled else {
                     // Leave a reused player running only when a newer item owns it and playback has not stopped.
@@ -2415,7 +2417,7 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
                     error: error,
                     kind: kind
                 )
-                guard planHasHLSFallback(plan), !isStacked else { throw error }
+                guard canFallBack else { throw error }
                 // Separate reasons so a hang (#245) and a thrown error stay separate issues.
                 let reason = error is AetherLoadTimeoutPolicy.TimedOut
                     ? AetherLoadTimeoutPolicy.fallbackReason
@@ -2428,7 +2430,7 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
                 return
             }
             // Video-only: the engine has no way to carry this audio, and the server does (#464).
-            if aetherPlayer?.audioIsDropped == true, planHasHLSFallback(plan), !isStacked {
+            if aetherPlayer?.audioIsDropped == true, canFallBack {
                 try await attemptRivuletHLSFallback(
                     resumeTime: startTime ?? 0,
                     reason: "aether_audio_dropped",
