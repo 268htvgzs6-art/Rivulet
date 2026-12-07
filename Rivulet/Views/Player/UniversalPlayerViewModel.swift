@@ -617,8 +617,9 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
     /// Plex transcode session ID, extracted from HLS stream URL for cleanup on stop
     private var plexSessionId: String?
     private var transcodeStartWatch: Task<Void, Never>?
-    /// The master playlist the last HLS preflight found ready, for the panel mode (#677).
-    private var preflightMaster: String?
+    /// The master playlist the last HLS preflight found ready: the panel mode
+    /// (#677), and the enricher's manifest so it never refetches the URL.
+    private var preflightMaster: PreflightedMaster?
     /// The current AVPlayer item has played since it loaded.
     private var avItemHasPlayed = false
     /// The Plex stream whose transcode subtitle feeds the caption overlay (hls route).
@@ -2846,6 +2847,9 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
     ///   session (RIVULET-62), so `retryWithoutEnrichment` trades the labels for playback.
     func loadAVPlayer(url: URL, headers: [String: String]?, allowEnrichment: Bool = true,
                       initialTime: TimeInterval? = nil) throws {
+        // A preflight of this exact URL already holds its master playlist; hand
+        // it to the enricher instead of letting it refetch (RIVULET-6F, RIVULET-6G).
+        let preflightedMaster = preflightMaster?.url == url ? preflightMaster : nil
         let url = avPlayerURL(url)
         teardownAVPlayerObservers()
         player?.pause()
@@ -2862,7 +2866,8 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
            case .plex = source,
            url.path.contains("start.m3u8") || url.pathExtension == "m3u8",
            let headers = headers {
-            let enricher = HLSManifestEnricher(metadata: metadata, headers: headers, originalURL: url)
+            let enricher = HLSManifestEnricher(metadata: metadata, headers: headers, originalURL: url,
+                                               preflightedMaster: preflightedMaster)
             if let enrichedURL = enricher.enrichedURL(from: url) {
                 hlsManifestEnricher = enricher
                 asset = AVURLAsset(url: enrichedURL)
@@ -3334,7 +3339,7 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
     /// Read from the playlist: on a PMS HEVC encode without CODECS the asset's own criteria did not switch the panel.
     private func prepareDisplay() async {
         guard let master = preflightMaster else { return }
-        DisplayCriteriaManager.shared.configure(forMasterPlaylist: master)
+        DisplayCriteriaManager.shared.configure(forMasterPlaylist: master.content)
         await DisplayCriteriaManager.shared.waitForDisplaySwitchIfNeeded()
     }
 
@@ -3982,6 +3987,8 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
     /// Returns false if the transcode failed to start.
     private func waitForHLSTranscodeReady(url: URL, headers: [String: String]) async -> Bool {
         await prepareHLSRelay(for: url)
+        // The URL callers hand to loadAVPlayer; the enricher's override is keyed on it.
+        let sourceURL = url
         let url = avPlayerURL(url)
         serverRefusal = nil
         preflightMaster = nil
@@ -4023,7 +4030,10 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
                             if hasHeader && hasVariants {
                                 // This is a master playlist - follow a variant to check for segments
                                 if let variantReady = await checkVariantPlaylist(masterContent: content, baseURL: url, headers: headers), variantReady {
-                                    preflightMaster = content
+                                    preflightMaster = PreflightedMaster(
+                                        url: sourceURL,
+                                        content: content,
+                                        contentType: httpResponse.value(forHTTPHeaderField: "Content-Type"))
                                     diagnostics.recordPreflightAttempt(attempt, outcome: "ready (variant has segments)")
                                     return true
                                 } else {
