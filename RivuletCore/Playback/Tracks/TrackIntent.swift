@@ -540,7 +540,7 @@ enum TrackIntentStore {
 
     /// Saves what a player pick leaves behind (the intent and any Foreign Audio it displaced).
     static func savePick(_ track: MediaTrack?, audioLanguage: String?) {
-        let saved = SubtitleIntent.afterPick(track, replacing: effectiveSubtitleIntent, resuming: subtitleResume,
+        let saved = SubtitleIntent.afterPick(track, replacing: storedSubtitleIntent, resuming: subtitleResume,
                                              audioLanguage: audioLanguage)
         subtitleIntent = saved.intent
         subtitleResume = saved.resume
@@ -553,6 +553,11 @@ enum TrackIntentStore {
 
     /// The subtitle language when nothing names one (fork): Arabic, not the device's.
     static let defaultSubtitleLanguage = TrackLanguage.arabic
+
+    /// What Settings and picks read and write: the stored intent, without the system captions override.
+    static var storedSubtitleIntent: SubtitleIntent {
+        subtitleIntent ?? .foreignAudio(language: defaultSubtitleLanguage, hearingImpaired: false)
+    }
 
     /// What playback resolves against: Foreign Audio in `defaultSubtitleLanguage`
     /// when nothing is stored.
@@ -761,7 +766,7 @@ enum SubtitleMode: String, CaseIterable {
         [.off, .foreignAudio, .always] + (current == .forcedOnly ? [.forcedOnly] : [])
     }
 
-    static var current: SubtitleMode { SubtitleMode(TrackIntentStore.effectiveSubtitleIntent) }
+    static var current: SubtitleMode { SubtitleMode(TrackIntentStore.storedSubtitleIntent) }
 
     var title: String {
         switch self {
@@ -776,11 +781,11 @@ enum SubtitleMode: String, CaseIterable {
 extension TrackIntentStore {
     /// The subtitle language Settings shows, `defaultSubtitleLanguage` when nothing names one.
     static var subtitleLanguage: String {
-        effectiveSubtitleIntent.language ?? defaultSubtitleLanguage
+        storedSubtitleIntent.language ?? defaultSubtitleLanguage
     }
 
     static var subtitleSDH: Bool {
-        switch effectiveSubtitleIntent {
+        switch storedSubtitleIntent {
         case .off: return false
         case .track(_, _, let hi, _), .foreignAudio(_, let hi): return hi
         }
