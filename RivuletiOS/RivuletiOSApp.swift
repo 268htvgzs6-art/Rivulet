@@ -12,6 +12,7 @@ struct RivuletiOSApp: App {
 
     init() {
         HostPlatform.installUIKit()
+        AudioRouteCache.start()
         AetherPlayer.discardsKeptCacheInBackground()
         ClientHost.offline = IOSOfflineHost()
         ClientHost.prefetchImage = { _ = await IOSArtworkCache.shared.image(for: $0) }
