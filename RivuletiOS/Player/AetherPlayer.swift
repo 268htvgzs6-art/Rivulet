@@ -656,7 +656,7 @@ final class AetherPlayer: ObservableObject {
         // Settings > Playback > Dolby Vision (#811).
         let dv = DolbyVisionProfile7Mode.current().hostValues(dualLayerBuilt: false)
         options.foldsDolbyVisionFEL = dv.foldsCurves
-        options.dolbyVisionHandling = dv.baseLayerOnly ? .baseLayerOnly : .automatic
+        options.dolbyVisionHandling = dv.baseLayerOnly ? .baseLayerOnlyForProfile7 : .automatic
 
         do {
             // Opens on the host's audio pick. Switching once the engine lists its tracks rebuilds
