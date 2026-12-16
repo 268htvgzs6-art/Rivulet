@@ -1,6 +1,10 @@
-## About this fork (1.6.7)
+## About this fork (1.6.8)
 
 This is a community fork of [l984-451/Rivulet](https://github.com/l984-451/Rivulet), based on Rivulet 1.3.1 (129). It is not affiliated with or endorsed by Rivulet's author, and the upstream repository remains the official app. Each change is its own commit, so it can be offered upstream on its own.
+
+Changes in 1.6.8:
+
+- Theme music: Jellyfin and Emby shows play one of their theme songs (the server's ThemeSongs, as upstream 095d1f8d asks for them), with the fork's own theme music behaviour kept: on by default, its volume setting, the music note and once per visit (tvOS)
 
 Changes in 1.6.7:
 

@@ -155,6 +155,10 @@ struct WhatsNewView: View {
     // MARK: - Changelog Data
 
     static let changelogs: [(version: String, features: [String])] = [
+        ("1.6.8 (140)", [
+            "> This is a community fork of Rivulet, not an official Rivulet release. Changes since 1.6.7 (139) are below.",
+            "Theme Music plays a show's theme song on Jellyfin and Emby too, when the server has one",
+        ]),
         ("1.6.7 (139)", [
             "> This is a community fork of Rivulet, not an official Rivulet release. Changes since 1.6.6 (138) are below.",
             "Settings > Playback > Pause Screen: turn it off to pause as the Apple TV app does, with the picture left bright and the controls fading away",
