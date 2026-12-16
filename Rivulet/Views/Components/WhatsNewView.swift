@@ -155,6 +155,19 @@ struct WhatsNewView: View {
     // MARK: - Changelog Data
 
     static let changelogs: [(version: String, features: [String])] = [
+        ("1.6.7 (139)", [
+            "> This is a community fork of Rivulet, not an official Rivulet release. Changes since 1.6.6 (138) are below.",
+            "Settings > Playback > Pause Screen: turn it off to pause as the Apple TV app does, with the picture left bright and the controls fading away",
+            "Plex playback no longer stops when the server rechecks its bandwidth, and direct play no longer stalls a few minutes in",
+            "Playback that stops by itself restarts, and a quick pause no longer switches Auto quality to a conversion",
+            "Playback waits longer for a hard drive that is still spinning up",
+            "Turning subtitles off in the player returns to your Foreign Audio setting",
+            "Subtitles keep the format you picked, such as SRT, and Off or Forced Only stay set with Closed Captions + SDH on",
+            "Jellyfin: subtitle tracks match when the server lists separate subtitle files last",
+            "The Dolby Vision setting's HDR10 option now affects only Profile 7 titles",
+            "Fixed brief freezes on Home, in the sidebar and in the player",
+            "Updated AetherEngine to 7.83.1",
+        ]),
         ("1.6.6 (138)", [
             "> This is a community fork of Rivulet, not an official Rivulet release. Changes since 1.6.5 (137) are below.",
             "Settings > Playback > Dolby Vision chooses how Profile 7 plays: Dual Layer (as before), FEL Curves, Standard or HDR10",

@@ -1,6 +1,11 @@
-## About this fork (1.6.6)
+## About this fork (1.6.7)
 
 This is a community fork of [l984-451/Rivulet](https://github.com/l984-451/Rivulet), based on Rivulet 1.3.1 (129). It is not affiliated with or endorsed by Rivulet's author, and the upstream repository remains the official app. Each change is its own commit, so it can be offered upstream on its own.
+
+Changes in 1.6.7:
+
+- Player: a Pause Screen setting in Settings > Playback (upstream #940). On, as before; off pauses as the Apple TV app does (tvOS)
+- From upstream 1.4.0 (138) to 1.4.1 (144): AetherEngine 7.83.1 (one patch past upstream's 7.83.0, for the Atmos Play/Pause fix), Plex re-decisions of a direct-play session followed (#572), direct-play reads tied to the play session (#880), stopped playback recovered, the throughput probe timed with URLSession metrics (#832), a resume from pause not taken as a stall (#922), longer waits for a spun-down drive (#941), Jellyfin external subtitles numbered last (#831), Off returning to Foreign Audio, the stored subtitle intent (#917) and the picked format (#876) kept with the fork's Arabic default, HDR10 for Profile 7 only (#560), and main-thread and stability fixes
 
 Changes in 1.6.6:
 
