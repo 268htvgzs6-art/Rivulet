@@ -1,6 +1,10 @@
-## About this fork (1.6.9)
+## About this fork (1.6.10)
 
 This is a community fork of [l984-451/Rivulet](https://github.com/l984-451/Rivulet), based on Rivulet 1.3.1 (129). It is not affiliated with or endorsed by Rivulet's author, and the upstream repository remains the official app. Each change is its own commit, so it can be offered upstream on its own.
+
+Changes in 1.6.10:
+
+- Player: swipe scrubbing moves smoothly, as in Apple's player. The playhead follows the finger every frame instead of jumping to each touch sample, a swipe still moving fast when the finger lifts glides on and slows to a stop (a new touch stops it), and scrub previews keep up without flicker (tvOS)
 
 Changes in 1.6.9:
 
