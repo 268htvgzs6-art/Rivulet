@@ -202,17 +202,18 @@ final class ThemeMusic {
             }
             self.tuneShow = show
             self.setIndicator(.loading, for: show)
-            self.play(url)
+            self.play(url, isPlexTheme: show.providerID.hasPrefix("plex:"))
         }
     }
 
-    private func play(_ url: URL) {
+    private func play(_ url: URL, isPlexTheme: Bool) {
         releasePlayer()
         generation += 1
         let generation = generation
 
         // A Plex theme path has no file extension; say what it is in case the server does not.
-        let options: [String: Any] = url.pathExtension.isEmpty
+        // Jellyfin and Emby name the file's real type themselves, which need not be MP3.
+        let options: [String: Any] = isPlexTheme && url.pathExtension.isEmpty
             ? ["AVURLAssetOutOfBandMIMETypeKey": "audio/mpeg"] : [:]
         let item = AVPlayerItem(asset: AVURLAsset(url: url, options: options))
         let player = AVPlayer(playerItem: item)
