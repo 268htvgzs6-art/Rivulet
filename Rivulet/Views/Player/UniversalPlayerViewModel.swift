@@ -206,6 +206,25 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
     /// parks its time in `pendingEngineThumbnailTime`, the next decode.
     private var engineThumbnailTask: Task<Void, Never>?
     private var pendingEngineThumbnailTime: TimeInterval?
+    /// The preview lookup loop (BIF, trickplay, or handing off to the engine):
+    /// one lookup at a time, newest time wins, so a scrub that moves every
+    /// frame never piles up lookups that land out of order (fork).
+    private var thumbnailLookupTask: Task<Void, Never>?
+    private var pendingThumbnailTime: TimeInterval?
+
+    // MARK: - Swipe Scrub Motion (fork)
+
+    /// The swipe scrub's frame-by-frame motion: the finger sets its target and
+    /// the playhead closes on it each frame, gliding on after a flick.
+    private var swipeMotion = SwipeScrubMotion()
+    /// Steps `swipeMotion` once per screen frame while it moves.
+    private lazy var swipeMotionTicker = SwipeScrubFrameTicker { [weak self] timestamp in
+        self?.swipeMotionFrame(at: timestamp) ?? false
+    }
+    private var lastSwipeMotionFrameAt: CFTimeInterval?
+    /// True while a swipe moves the playhead frame by frame. The progress bar
+    /// then draws each frame as it comes rather than animating toward it.
+    private(set) var swipeScrubIsMoving = false
 
     // MARK: - Skip Marker State
     @Published private(set) var activeMarker: PlexMarker? {
@@ -4217,6 +4236,7 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
         subtitleImageReader.read([])
         releaseThumbnailCache()
         cancelEngineThumbnail()
+        stopSwipeMotion()
 
         // Clear the active playback route and content from the App Hang scope
         // (RIVULET-41) so a later hang off the player isn't tagged with a stale
@@ -4693,6 +4713,7 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
     /// shows the level as AVKit's scan glyph; rates run 8x to 1536x.
     /// - Parameter forward: true for forward, false for backward
     func scrubInDirection(forward: Bool) {
+        stopSwipeMotion()
         hidePausedPoster()
 
         let speedBefore = scrubSpeed
@@ -4727,6 +4748,7 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
     }
 
     func startScrubbing() {
+        stopSwipeMotion()
         isScrubbing = true
         scrubTime = currentTime
         scrubSpeed = 0
@@ -4736,6 +4758,7 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
 
     /// Start swipe-based scrubbing (proportional, no speed acceleration)
     func startSwipeScrubbing() {
+        stopSwipeMotion()
         hidePausedPoster()
         isScrubbing = true
         scrubTime = currentTime
@@ -4758,12 +4781,73 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
             scrubSpeed = 0
             scrubStartTime = nil
         }
-        scrubTime = max(0, min(duration, scrubTime + seconds))
-        loadThumbnail(for: scrubTime)
+        // The finger moves the target at once; the playhead closes on it frame
+        // by frame (`swipeMotionFrame`) instead of jumping to each touch sample.
+        if !swipeScrubIsMoving { swipeMotion.begin(at: scrubTime) }
+        swipeMotion.moveTarget(by: seconds, duration: duration)
+        startSwipeMotion()
+    }
+
+    /// The swipe's finger lifted while still moving at `glideVelocity` seconds
+    /// of video per second: the playhead glides on from the finger's last
+    /// target and slows to a stop. Without this call it just finishes
+    /// following the finger.
+    func releaseSwipeScrub(glideVelocity: Double) {
+        guard isScrubbing, scrubSpeed == 0, glideVelocity != 0 else { return }
+        if !swipeScrubIsMoving { swipeMotion.begin(at: scrubTime) }
+        swipeMotion.release(velocity: glideVelocity, duration: duration)
+        startSwipeMotion()
+    }
+
+    /// A new touch on the surface stops a glide where it is shown, as a touch
+    /// stops a scrolling list. A playhead still following the finger is left alone.
+    func catchSwipeScrubGlide() {
+        guard swipeMotion.isGliding else { return }
+        stopSwipeMotion()
+    }
+
+    private func startSwipeMotion() {
+        guard !swipeMotion.isSettled else { return }
+        if !swipeScrubIsMoving {
+            swipeScrubIsMoving = true
+            lastSwipeMotionFrameAt = nil
+        }
+        swipeMotionTicker.start()
+    }
+
+    /// Freezes the swipe motion where the playhead is shown. Everything else that
+    /// moves or ends a scrub calls this first, so a frame never lands after it.
+    private func stopSwipeMotion() {
+        guard swipeScrubIsMoving else { return }
+        swipeMotion.stop()
+        swipeMotionTicker.stop()
+        lastSwipeMotionFrameAt = nil
+        swipeScrubIsMoving = false
+    }
+
+    /// One screen frame of the swipe motion. Returns whether to keep ticking.
+    private func swipeMotionFrame(at timestamp: CFTimeInterval) -> Bool {
+        guard swipeScrubIsMoving, isScrubbing, scrubSpeed == 0 else {
+            stopSwipeMotion()
+            return false
+        }
+        let dt = lastSwipeMotionFrameAt.map { timestamp - $0 } ?? (1.0 / 60)
+        lastSwipeMotionFrameAt = timestamp
+        let position = swipeMotion.step(dt: dt, duration: duration)
+        if position != scrubTime {
+            scrubTime = position
+            loadThumbnail(for: position)
+        }
+        guard !swipeMotion.isSettled else {
+            stopSwipeMotion()
+            return false
+        }
+        return true
     }
 
     /// Clickpad-ring rotation scrub; `seekDelta` is already converted from the rotation.
     func handleWheelScrub(by seekDelta: TimeInterval) {
+        stopSwipeMotion()
         if !isScrubbing {
             hidePausedPoster()
             isScrubbing = true
@@ -4808,11 +4892,13 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
     }
 
     func updateScrubPosition(_ time: TimeInterval) {
+        stopSwipeMotion()
         scrubTime = max(0, min(duration, time))
         loadThumbnail(for: scrubTime)
     }
 
     func scrubRelative(by seconds: TimeInterval) {
+        stopSwipeMotion()
         if !isScrubbing {
             startScrubbing()
         }
@@ -4821,6 +4907,8 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
     }
 
     func commitScrub() async {
+        // Lands where the playhead is shown, even mid-glide.
+        stopSwipeMotion()
         stopScrubTimer()
         stopWheelScrubbingTimer()
         if isScrubbing {
@@ -4835,6 +4923,7 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
     }
 
     func cancelScrub() {
+        stopSwipeMotion()
         stopScrubTimer()
         stopWheelScrubbingTimer()
         isScrubbing = false
@@ -4896,14 +4985,29 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
             hasServerThumbnails: !PlexThumbnailService.shared.isUnavailable(partId: partId))
     }
 
+    /// Latest wins (fork): while a lookup runs, only the newest scrub time
+    /// waits for the next one, so a scrub that moves every frame never queues
+    /// stale lookups or shows them out of order.
     private func loadThumbnail(for time: TimeInterval) {
+        pendingThumbnailTime = time
+        guard thumbnailLookupTask == nil else { return }
+        thumbnailLookupTask = Task { [weak self] in
+            while !Task.isCancelled, let self, self.isScrubbing,
+                  let wanted = self.pendingThumbnailTime {
+                self.pendingThumbnailTime = nil
+                await self.lookUpThumbnail(for: wanted)
+            }
+            // A cancelled loop was already replaced by cancelEngineThumbnail.
+            if !Task.isCancelled { self?.thumbnailLookupTask = nil }
+        }
+    }
+
+    private func lookUpThumbnail(for time: TimeInterval) async {
         if case .provider(let playback) = source {
-            Task {
-                if let still = await providerScrubPreviews.image(at: time, for: playback) {
-                    self.scrubThumbnail = UIImage(cgImage: still)
-                } else {
-                    self.loadEngineThumbnail(for: time)
-                }
+            if let still = await providerScrubPreviews.image(at: time, for: playback) {
+                showScrubThumbnail(still)
+            } else {
+                loadEngineThumbnail(for: time)
             }
             return
         }
@@ -4916,20 +5020,26 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
             return
         }
 
-        Task {
-            let thumbnail = await PlexThumbnailService.shared.getThumbnail(
-                partId: partId,
-                time: time,
-                serverURL: serverURL,
-                authToken: authToken
-            )
-            // The BIF index just 404'd: this scrub, and every later one, decodes.
-            if thumbnail == nil, self.currentScrubThumbnailSource == .engine {
-                self.loadEngineThumbnail(for: time)
-                return
-            }
-            self.scrubThumbnail = thumbnail.map(UIImage.init(cgImage:))
+        let thumbnail = await PlexThumbnailService.shared.getThumbnail(
+            partId: partId,
+            time: time,
+            serverURL: serverURL,
+            authToken: authToken
+        )
+        // The BIF index just 404'd: this scrub, and every later one, decodes.
+        if thumbnail == nil, currentScrubThumbnailSource == .engine {
+            loadEngineThumbnail(for: time)
+            return
         }
+        guard let thumbnail else { scrubThumbnail = nil; return }
+        showScrubThumbnail(thumbnail)
+    }
+
+    /// Shows a preview unless it is the one already up (the scrub is still on
+    /// the same BIF frame), so an unchanged frame is not set and drawn again.
+    private func showScrubThumbnail(_ image: CGImage) {
+        guard isScrubbing, scrubThumbnail?.cgImage !== image else { return }
+        scrubThumbnail = UIImage(cgImage: image)
     }
 
     /// Latest wins: while a decode runs, only the newest scrub time is kept,
@@ -4956,6 +5066,9 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
         engineThumbnailTask?.cancel()
         engineThumbnailTask = nil
         pendingEngineThumbnailTime = nil
+        thumbnailLookupTask?.cancel()
+        thumbnailLookupTask = nil
+        pendingThumbnailTime = nil
     }
 
     /// Chapter start times in seconds, derived from Plex chapter metadata.
@@ -4969,6 +5082,7 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
     /// direction of travel (shuttle direction; forward when idle).
     func chapterSnap() {
         guard isScrubbing else { return }
+        stopSwipeMotion()
         let forward = scrubSpeed >= 0
         guard let target = ChapterNavigator.snapTarget(
             from: scrubTime, chapterStarts: chapterStartTimes, forward: forward) else { return }
@@ -7593,3 +7707,34 @@ extension Notification.Name {
 
 /// The server's decision refused the file while Aether was still opening it.
 private struct DirectPlayRefusedError: Error {}
+
+// MARK: - Swipe Scrub Frame Ticker (fork)
+
+/// Calls `onFrame` once per screen frame, with the time the frame will show,
+/// until it returns false or `stop()` is called. The display link holds this
+/// object, not its owner, so a ticker left running cannot keep the player alive:
+/// `onFrame` answers false once its owner is gone.
+final class SwipeScrubFrameTicker: NSObject {
+    private var link: CADisplayLink?
+    private let onFrame: @MainActor (CFTimeInterval) -> Bool
+
+    init(onFrame: @escaping @MainActor (CFTimeInterval) -> Bool) {
+        self.onFrame = onFrame
+    }
+
+    func start() {
+        guard link == nil else { return }
+        let link = CADisplayLink(target: self, selector: #selector(tick(_:)))
+        link.add(to: .main, forMode: .common)
+        self.link = link
+    }
+
+    func stop() {
+        link?.invalidate()
+        link = nil
+    }
+
+    @objc private func tick(_ link: CADisplayLink) {
+        if !onFrame(link.targetTimestamp) { stop() }
+    }
+}

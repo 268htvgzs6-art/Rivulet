@@ -299,13 +299,14 @@ final class PlayerProgressBarView: UIView {
         scrubThumbnail: UIImage?,
         markers: [PlexMarker],
         chapters: [PlexChapter],
-        isWheelScrubbing: Bool = false
+        isWheelScrubbing: Bool = false,
+        movesEveryFrame: Bool = false
     ) {
         isLive = false
         let displayTime = isScrubbing ? scrubTime : currentTime
         render(
             currentTime: currentTime, duration: duration, isScrubbing: isScrubbing, scrubTime: scrubTime,
-            isWheelScrubbing: isWheelScrubbing,
+            isWheelScrubbing: isWheelScrubbing, movesEveryFrame: movesEveryFrame,
             labels: vodLabels(displayTime: displayTime, duration: duration),
             ghostProgress: isScrubbing && duration > 0 ? currentTime / duration : nil,
             scanLevel: scanLevel, scrubThumbnail: scrubThumbnail,
@@ -346,9 +347,12 @@ final class PlayerProgressBarView: UIView {
         )
     }
 
+    /// `movesEveryFrame`: the caller sends a new position every screen frame (a
+    /// swipe scrub), so each is drawn as it comes. Animating toward each one would
+    /// trail the finger and restart the motion every frame (fork).
     private func render(
         currentTime: TimeInterval, duration: TimeInterval, isScrubbing: Bool, scrubTime: TimeInterval,
-        isWheelScrubbing: Bool, labels: Labels, ghostProgress: Double?,
+        isWheelScrubbing: Bool, movesEveryFrame: Bool = false, labels: Labels, ghostProgress: Double?,
         scanLevel: Int, scrubThumbnail: UIImage?,
         markers: [PlexMarker], chapters: [PlexChapter]
     ) {
@@ -373,7 +377,7 @@ final class PlayerProgressBarView: UIView {
         // snapping until both are real, so the fill never sweeps up from 0.
         let snap = snapNextUpdate
         if duration > 0, currentTime > 0 { snapNextUpdate = false }
-        if snap || window == nil {
+        if snap || window == nil || (movesEveryFrame && !stateChanged) {
             UIView.performWithoutAnimation { layoutBar() }
         } else if stateChanged {
             let animator = Self.stateSpring()

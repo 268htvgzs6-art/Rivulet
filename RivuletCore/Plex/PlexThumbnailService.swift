@@ -21,6 +21,9 @@ final class PlexThumbnailService {
     private var bifCache: [Int: BIFData] = [:]
     private var loadingTasks: [Int: Task<BIFData?, Never>] = [:]
     private var unavailableParts: Set<Int> = []  // Parts that returned 404
+    /// The frame handed out last, so a scrub that stays on one BIF frame gets the
+    /// same decoded image back instead of a fresh JPEG decode per update (fork).
+    private var lastFrame: (partId: Int, index: Int, image: CGImage)?
 
     private init() {}
 
@@ -33,7 +36,7 @@ final class PlexThumbnailService {
 
         // Try to get from cache first
         if let bifData = bifCache[partId] {
-            return bifData.thumbnail(at: time)
+            return frame(partId: partId, bif: bifData, time: time)
         }
 
         // Check if already loading
@@ -203,12 +206,24 @@ final class PlexThumbnailService {
         loadingTasks[partId]?.cancel()
         loadingTasks[partId] = nil
         bifCache[partId] = nil
+        if lastFrame?.partId == partId { lastFrame = nil }
     }
 
     /// Clear all cached data
     func clearAllCache() {
         bifCache.removeAll()
         unavailableParts.removeAll()
+        lastFrame = nil
+    }
+
+    /// The cached part's frame at `time`, reusing the last one handed out when
+    /// the time still falls on it.
+    private func frame(partId: Int, bif: BIFData, time: TimeInterval) -> CGImage? {
+        guard let index = bif.frameIndex(at: time) else { return nil }
+        if let last = lastFrame, last.partId == partId, last.index == index { return last.image }
+        guard let image = bif.thumbnail(at: time) else { return nil }
+        lastFrame = (partId, index, image)
+        return image
     }
 }
 

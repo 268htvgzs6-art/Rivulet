@@ -88,6 +88,10 @@ class PlayerContainerViewController: UIViewController {
     private var swipeScrubTravel: Double = 0
     private var swipeScrubPeakSpeed: Double = 0
     private var swipeScrubNetSeconds: Double = 0
+    /// The finger's x velocity (points/sec) at this scrub's last move, and when
+    /// that move came, to tell a flick from a finger that stopped before lifting.
+    private var swipeScrubLastVelocityX: Double = 0
+    private var swipeScrubLastMoveAt: CFTimeInterval = 0
     private var touchSurfaceTapGesture: UITapGestureRecognizer?
 
     /// Opaque black plate that covers the whole player while it fades out on
@@ -1222,6 +1226,10 @@ class PlayerContainerViewController: UIViewController {
                 swipeScrubEntered = false
                 swipeTouchSpent = false
                 swipeTouchBeganAt = CACurrentMediaTime()
+                swipeScrubLastVelocityX = 0
+                // A new touch stops a gliding playhead where it is, as a touch
+                // stops a scrolling list (fork).
+                viewModel?.catchSwipeScrubGlide()
             }
             // A touch that turned into a ring jog belongs to the jog from then on.
             guard !RemoteInputHandler.isRingJogging else { return }
@@ -1240,6 +1248,10 @@ class PlayerContainerViewController: UIViewController {
                 let dx = Double(translation.x - swipeScrubLastX)
                 let speed = abs(Double(velocity.x))
                 swipeScrubLastX = translation.x
+                if dx != 0 {
+                    swipeScrubLastVelocityX = Double(velocity.x)
+                    swipeScrubLastMoveAt = CACurrentMediaTime()
+                }
                 let seekDelta = SwipeScrubTransfer.seconds(
                     forTravel: dx, speed: speed, duration: viewModel?.duration ?? 0)
                 noteSwipeScrubSample(travel: dx, speed: speed, seconds: seekDelta)
@@ -1267,6 +1279,8 @@ class PlayerContainerViewController: UIViewController {
             swipeScrubTravel = 0
             swipeScrubPeakSpeed = 0
             swipeScrubNetSeconds = 0
+            swipeScrubLastVelocityX = Double(velocity.x)
+            swipeScrubLastMoveAt = CACurrentMediaTime()
             DiagLog.notice(.playback, "[scrub] swipe started a scrub")
             // The travel that decided the lock counts in full, at the base rate
             // (no fast-swipe gain).
@@ -1278,11 +1292,16 @@ class PlayerContainerViewController: UIViewController {
 
         case .ended, .cancelled:
             if swipeScrubEntered {
-                // No post-lift flick: the playhead stays where the finger stopped,
-                // and play/select confirms it. Travel reported only in the lift
-                // sample is not applied either, since it may be lift jitter.
+                // A finger that stopped before lifting leaves the playhead where
+                // it stopped, and play/select confirms it. One still moving fast
+                // at lift glides on and slows to a stop, as in Apple's player
+                // (fork). Travel reported only in the lift sample is not applied,
+                // since it may be lift jitter: the glide uses the last move's speed.
                 let liftTravel = gesture.state == .ended ? Double(translation.x - swipeScrubLastX) : 0
-                logSwipeScrubEnd(blocked: swipeScrubBlockedReason, liftTravel: liftTravel)
+                let blocked = swipeScrubBlockedReason
+                let glide = gesture.state == .ended && blocked == nil ? swipeScrubGlideVelocity() : 0
+                if glide != 0 { viewModel?.releaseSwipeScrub(glideVelocity: glide) }
+                logSwipeScrubEnd(blocked: blocked, liftTravel: liftTravel, glide: glide)
             } else if gesture.state == .ended, swipeAxisLock.axis != .horizontal,
                       abs(translation.x) >= abs(translation.y) {
                 // A sideways touch that never became a scrub says why (#632).
@@ -1306,6 +1325,19 @@ class PlayerContainerViewController: UIViewController {
         RemoteInputHandler.isClickpadDown || RemoteInputHandler.lastClickpadDownAt >= swipeTouchBeganAt
     }
 
+    /// The glide for a scrub whose finger just lifted, in seconds of video per
+    /// second, or 0. Only a finger still moving faster than
+    /// `SwipeScrubMotion.flickSpeed` when it lifts glides, eased in up to
+    /// `fullFlickSpeed`; its speed goes through the same transfer as its travel,
+    /// so a flick glides the same share of the bar on any runtime.
+    private func swipeScrubGlideVelocity() -> Double {
+        let vx = swipeScrubLastVelocityX
+        let share = SwipeScrubMotion.glideShare(fingerSpeed: vx)
+        guard share > 0,
+              CACurrentMediaTime() - swipeScrubLastMoveAt <= SwipeScrubMotion.flickRecency else { return 0 }
+        return share * SwipeScrubTransfer.seconds(forTravel: vx, speed: abs(vx), duration: viewModel?.duration ?? 0)
+    }
+
     /// Adds one sent scrub update to this scrub's diagnostics counts.
     private func noteSwipeScrubSample(travel: Double, speed: Double, seconds: Double) {
         if travel.isFinite { swipeScrubTravel += abs(travel) }
@@ -1318,12 +1350,13 @@ class PlayerContainerViewController: UIViewController {
     /// sent (before the playhead's clamp to the title's ends), the runtime, and
     /// the travel in the lift sample, which is not applied. A scrub that stalled
     /// mid-touch also says why (#632).
-    private func logSwipeScrubEnd(blocked: String?, liftTravel: Double) {
+    private func logSwipeScrubEnd(blocked: String?, liftTravel: Double, glide: Double) {
         let runtimeMinutes = (viewModel?.duration ?? 0) / 60
         let counts = String(
-            format: "travel=%.0fpt peak=%.0fpt/s net=%+.1fs runtime=%.0fmin lift=%+.0fpt",
+            format: "travel=%.0fpt peak=%.0fpt/s net=%+.1fs runtime=%.0fmin lift=%+.0fpt glide=%+.0fs/s",
             swipeScrubTravel, swipeScrubPeakSpeed, swipeScrubNetSeconds,
-            runtimeMinutes.isFinite ? runtimeMinutes : 0, liftTravel.isFinite ? liftTravel : 0)
+            runtimeMinutes.isFinite ? runtimeMinutes : 0, liftTravel.isFinite ? liftTravel : 0,
+            glide.isFinite ? glide : 0)
         DiagLog.notice(.playback, "[scrub] swipe ended" + (blocked.map { " blocked: \($0);" } ?? ":") + " " + counts)
     }
 
@@ -1433,7 +1466,8 @@ class PlayerContainerViewController: UIViewController {
                     scrubThumbnail: vm.scrubThumbnail,
                     markers: vm.metadata.allMarkers,
                     chapters: vm.metadata.Chapter ?? [],
-                    isWheelScrubbing: isWheelScrubbing
+                    isWheelScrubbing: isWheelScrubbing,
+                    movesEveryFrame: vm.swipeScrubIsMoving
                 )
                 // Scrubbing hides the rail and skip pill; scrubber and
                 // scrim stay (design mock state 2). The bar itself keeps
