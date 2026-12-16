@@ -155,6 +155,10 @@ struct WhatsNewView: View {
     // MARK: - Changelog Data
 
     static let changelogs: [(version: String, features: [String])] = [
+        ("1.6.9 (141)", [
+            "> This is a community fork of Rivulet, not an official Rivulet release. Changes since 1.6.8 (140) are below.",
+            "Watchlist: titles in your library show your library's poster, and the Watchlist page has Sort and Filter (Movies or TV Shows, In My Library or not)",
+        ]),
         ("1.6.8 (140)", [
             "> This is a community fork of Rivulet, not an official Rivulet release. Changes since 1.6.7 (139) are below.",
             "Theme Music plays a show's theme song on Jellyfin and Emby too, when the server has one",

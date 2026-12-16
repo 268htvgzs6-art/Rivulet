@@ -1,6 +1,10 @@
-## About this fork (1.6.8)
+## About this fork (1.6.9)
 
 This is a community fork of [l984-451/Rivulet](https://github.com/l984-451/Rivulet), based on Rivulet 1.3.1 (129). It is not affiliated with or endorsed by Rivulet's author, and the upstream repository remains the official app. Each change is its own commit, so it can be offered upstream on its own.
+
+Changes in 1.6.9:
+
+- Watchlist: titles a server holds show the library's poster instead of Plex's stock one (Home's row and the Watchlist page), and the Watchlist page has a Sort menu (Recently Added, Title, Release) and a Filter menu (Movies or TV Shows; In My Library or not), kept across launches (tvOS)
 
 Changes in 1.6.8:
 
