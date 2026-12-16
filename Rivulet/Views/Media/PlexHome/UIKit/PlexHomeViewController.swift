@@ -553,6 +553,15 @@ final class PlexHomeViewController: UIViewController {
     private let dataStore = PlexDataStore.shared
     private let authManager = PlexAuthManager.shared
     private let watchlistService = PlexWatchlistService.shared
+    /// The library's own posters for watchlist entries a server holds (fork).
+    private let watchlistArt = WatchlistLibraryArt.shared
+    /// Watchlist page (fork): its sort and filter, kept across launches.
+    private var watchlistSort = WatchlistSort.saved
+    private var watchlistFilter = WatchlistFilter.saved
+    /// `watchlistArt.version` the Watchlist page's tiles were last configured with.
+    private var watchlistArtShown = -1
+    /// The Watchlist page's header as last configured: count, sort and filter.
+    private var watchlistHeaderShown = ""
     private let recommendationService = PersonalizedRecommendationService.shared
 
     /// Backmost ambient wash over the page's black base; latched once per screen
@@ -1887,6 +1896,60 @@ final class PlexHomeViewController: UIViewController {
         dataSource.apply(snap, animatingDifferences: false)
     }
 
+    // MARK: - Watchlist page sort and filter (fork)
+
+    /// The Watchlist page's header: its count, the Sort menu and the Filter menu, both native menus.
+    private func configureWatchlistHeader(_ cell: MediaLibrarySortControl, title: String) {
+        let shown = sectionsSnapshot.first(where: { $0.kind == .watchlistGrid })?.watchlistItems.count ?? 0
+        let filterMenu = watchlistFilter.menu { [weak self] in self?.applyWatchlistFilter($0) }
+        cell.configure(
+            title: title,
+            count: shown,
+            sortName: watchlistSort.displayName,
+            sortMenu: WatchlistSort.menu(current: watchlistSort) { [weak self] in self?.applyWatchlistSort($0) },
+            view: .titles,
+            viewMenu: filterMenu,
+            filterSummary: watchlistFilter.summary ?? String(localized: "Filter")
+        )
+        watchlistHeaderShown = watchlistHeaderToken(count: shown)
+    }
+
+    private func watchlistHeaderToken(count: Int) -> String {
+        "\(count)|\(watchlistSort.rawValue)|\(watchlistFilter.kind.rawValue)|\(watchlistFilter.availability.rawValue)"
+    }
+
+    private func applyWatchlistSort(_ option: LibrarySortOption) {
+        guard option != watchlistSort else { return }
+        watchlistSort = option
+        WatchlistSort.save(option)
+        applySnapshot(animated: false)
+    }
+
+    private func applyWatchlistFilter(_ filter: WatchlistFilter) {
+        guard filter != watchlistFilter else { return }
+        watchlistFilter = filter
+        filter.save()
+        applySnapshot(animated: false)
+    }
+
+    /// After an apply on the Watchlist page: the header and the tiles keep their item ids, so a new
+    /// count, sort or filter, or library posters landing, re-vend them in place (focus stays put).
+    private func refreshWatchlistPage() {
+        var snap = dataSource.snapshot()
+        var stale: [HomeItemID] = []
+        let shown = sectionsSnapshot.first(where: { $0.kind == .watchlistGrid })?.watchlistItems.count ?? 0
+        if snap.sectionIdentifiers.contains(.sortHeader), watchlistHeaderShown != watchlistHeaderToken(count: shown) {
+            stale.append(Self.sortHeaderItemID)
+        }
+        if watchlistArtShown != watchlistArt.version, snap.sectionIdentifiers.contains(.watchlist) {
+            watchlistArtShown = watchlistArt.version
+            stale += snap.itemIdentifiers(inSection: .watchlist)
+        }
+        guard !stale.isEmpty else { return }
+        snap.reconfigureItems(stale)
+        dataSource.apply(snap, animatingDifferences: false)
+    }
+
     // MARK: - Library grid sort
 
     static func providerSort(_ option: LibrarySortOption) -> SortOption {
@@ -2215,9 +2278,11 @@ final class PlexHomeViewController: UIViewController {
 
     /// The section a staged Menu back returns to. Every hero-bearing mode
     /// (home, library, discover) tops out at the hero; Search has no hero, so
-    /// its first section is the top.
+    /// its first section is the top. The Watchlist page's top is its grid, under the
+    /// sort header, so Menu from the grid still goes straight to the sidebar.
     private var topSectionIndex: Int {
-        heroSectionIndex ?? (isDrillInPage ? gridSectionIndex : nil) ?? 0
+        heroSectionIndex ?? (isDrillInPage ? gridSectionIndex : nil)
+            ?? sectionsSnapshot.firstIndex(where: { $0.kind == .watchlistGrid }) ?? 0
     }
 
     /// Set while a staged Menu back is pulling focus to the top section. Only
@@ -3390,6 +3455,10 @@ final class PlexHomeViewController: UIViewController {
                 return cell
             }
             let cell = collectionView.dequeueReusableCell(withReuseIdentifier: MediaLibrarySortControl.reuseID, for: indexPath) as! MediaLibrarySortControl
+            if case .watchlist = mode {
+                configureWatchlistHeader(cell, title: section.title ?? "")
+                return cell
+            }
             // Read only when the cell is dequeued or reconfigured, which is why
             // a changed list calls refreshSortHeaderCount().
             let modes: [LibraryViewMode] = [.titles] + (libraryCollections.isEmpty ? [] : [.collections])
@@ -3755,6 +3824,18 @@ final class PlexHomeViewController: UIViewController {
             }
             .store(in: &dataStoreObservers)
 
+        // Library posters landed or changed (fork): Home's row and the Watchlist page draw them.
+        switch mode {
+        case .home, .watchlist:
+            watchlistArt.$version
+                .dropFirst()
+                .receive(on: DispatchQueue.main)
+                .sink { [weak self] _ in self?.setNeedsSnapshotApply() }
+                .store(in: &dataStoreObservers)
+        default:
+            break
+        }
+
         // Transient watchlist write-error toast.
         watchlistService.$transientWriteError
             .receive(on: DispatchQueue.main)
@@ -3969,6 +4050,7 @@ final class PlexHomeViewController: UIViewController {
             snapshot.appendItems(deduped, toSection: section.id)
         }
         dataSource.apply(snapshot, animatingDifferences: animated)
+        if case .watchlist = mode { refreshWatchlistPage() }
         revendHomeMediaHeroIfChanged(sections)
         // Shelf rows keep a single diffable identity, so content growth /
         // refresh inside a row must be pushed to the visible cells by hand.
@@ -4022,7 +4104,8 @@ final class PlexHomeViewController: UIViewController {
     private func shelfContentToken(_ section: HomeSectionData) -> Int {
         var hasher = Hasher()
         if section.kind == .watchlist {
-            for item in section.watchlistItems { hasher.combine(item.id) }
+            // The poster too: the library's replaces Plex's once the servers answer.
+            for item in section.watchlistItems { hasher.combine(item.id); hasher.combine(item.posterURL) }
         } else if section.kind == .searchPeople {
             for person in section.people { hasher.combine(person.providerID); hasher.combine(person.id) }
         } else if section.kind == .liveChannels {
@@ -4925,9 +5008,14 @@ final class PlexHomeViewController: UIViewController {
         if case .discover = mode {
             return computeDiscoverSections()
         }
+        // The sort header (Sort and Filter) over the grid; it stays while a filter shows nothing.
         if case .watchlist = mode {
             let items = watchlistService.watchlistItems
-            return items.isEmpty ? [] : [.watchlistGrid(items: items)]
+            watchlistArt.refresh(items)
+            guard !items.isEmpty else { return [] }
+            let shown = WatchlistSort.arranged(watchlistArt.displayed(items), by: watchlistSort,
+                                               filter: watchlistFilter, isOwned: watchlistArt.owns)
+            return [.sortHeader(title: String(localized: "Watchlist")), .watchlistGrid(items: shown)]
         }
         // One titled grid; the header is supplementary, so the grid stays
         // section 0 (`topSectionIndex`) and Menu never stages a return-to-top.
@@ -5066,8 +5154,9 @@ final class PlexHomeViewController: UIViewController {
         // Tiles cost nothing until the row scrolls to them, and the tap path
         // maps a window around the tapped entry rather than the whole list.
         let watchlistItems = watchlistService.watchlistItems
+        watchlistArt.refresh(watchlistItems)
         if !watchlistItems.isEmpty {
-            sections.append(.watchlist(items: watchlistItems))
+            sections.append(.watchlist(items: watchlistArt.displayed(watchlistItems)))
         }
 
         // Personalized recommendations. Three-way branch:
@@ -6492,6 +6581,12 @@ final class PlexHomeViewController: UIViewController {
                     }
                 }
             }
+        }
+
+        // Held only by another kind of server (Jellyfin, Emby): the item the tile's poster came from, so
+        // detail offers Play there too (fork).
+        for index in entries.indices where lookups[index] == nil && elsewhere[index] == nil {
+            if let item = watchlistArt.owned[entries[index].id] { elsewhere[index] = item }
         }
 
         // The carousel renders artwork as-is, so add the TMDB logo to every item (withLogoIfMissing keeps
