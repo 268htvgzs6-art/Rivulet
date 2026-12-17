@@ -1,6 +1,10 @@
-## About this fork (1.6.10)
+## About this fork (1.6.11)
 
 This is a community fork of [l984-451/Rivulet](https://github.com/l984-451/Rivulet), based on Rivulet 1.3.1 (129). It is not affiliated with or endorsed by Rivulet's author, and the upstream repository remains the official app. Each change is its own commit, so it can be offered upstream on its own.
+
+Changes in 1.6.11:
+
+- Library: a Refresh button in each library's header (Plex, Jellyfin and Emby) reads the library, Home's rows and every other server again at once, so titles just added on a server show without leaving the app (tvOS)
 
 Changes in 1.6.10:
 

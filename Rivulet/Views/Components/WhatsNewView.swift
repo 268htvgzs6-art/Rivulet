@@ -155,6 +155,10 @@ struct WhatsNewView: View {
     // MARK: - Changelog Data
 
     static let changelogs: [(version: String, features: [String])] = [
+        ("1.6.11 (143)", [
+            "> This is a community fork of Rivulet, not an official Rivulet release. Changes since 1.6.10 (142) are below.",
+            "Refresh in a library's header loads what was just added to your servers, without leaving the app",
+        ]),
         ("1.6.10 (142)", [
             "> This is a community fork of Rivulet, not an official Rivulet release. Changes since 1.6.9 (141) are below.",
             "Swipe scrubbing is smooth like Apple's player: the playhead follows your finger, and a quick flick glides on and slows to a stop",
