@@ -1980,6 +1980,41 @@ final class PlexHomeViewController: UIViewController {
         return ShufflePlayback.library(for: .library(key: key))
     }
 
+    // MARK: - Library refresh (fork)
+
+    /// Every library page, Plex or not, offers Refresh in its header.
+    private var offersRefresh: Bool {
+        if case .library = mode { return true }
+        return false
+    }
+
+    /// True from a Refresh press until this page and the servers have answered; the header's icon turns meanwhile.
+    private var isRefreshingFromServer = false
+
+    /// The header's Refresh: reads this library, Home's rows and every other server again, now,
+    /// instead of waiting for the next poll, return from the background or watch change. Titles
+    /// added on the server since the page loaded land in their sorted place; nothing is emptied first.
+    private func refreshFromServer() {
+        guard !isRefreshingFromServer else { return }
+        isRefreshingFromServer = true
+        refreshSortHeaderCount()
+        Task { @MainActor [weak self] in
+            await PlexDataStore.shared.refreshFromServerNow()
+            guard let self else { return }
+            // Every other surface and server repaints on this (ServerDataStore reloads the
+            // Jellyfin and Emby servers); this page skips its own post and refreshes below.
+            NotificationCenter.default.post(name: .plexDataNeedsRefresh, object: self)
+            reloadLoadedGridPages()
+            loadGridPage(containing: 0)   // a grid that never loaded (an empty library) asks now
+            loadAlphabetIndex()
+            await refreshThisLibraryHubs()
+            // The other servers' reload runs on its own; wait for it so the icon stops when all is in.
+            for await loading in ServerDataStore.shared.$isLoading.values where !loading { break }
+            isRefreshingFromServer = false
+            refreshSortHeaderCount()
+        }
+    }
+
     /// The sort menu: this library's options, the active one checked.
     private func sortMenu() -> UIMenu {
         let options = providerLibrary.map { library in
@@ -3479,7 +3514,9 @@ final class PlexHomeViewController: UIViewController {
                 onShuffle: shuffleLibrary.map { library in { [weak self] in
                     guard let self else { return }
                     ShufflePlayback.shuffle(library, from: self)
-                } }
+                } },
+                onRefresh: offersRefresh ? { [weak self] in self?.refreshFromServer() } : nil,
+                isRefreshing: isRefreshingFromServer
             )
             return cell
 
@@ -3569,7 +3606,9 @@ final class PlexHomeViewController: UIViewController {
         // Refresh hubs after playback dismissals etc.
         NotificationCenter.default.publisher(for: .plexDataNeedsRefresh)
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in
+            .sink { [weak self] note in
+                // A page's own Refresh posts it after refreshing that page (fork).
+                if let self, (note.object as AnyObject?) === self { return }
                 Task { @MainActor in
                     guard let self else { return }
                     switch self.mode {

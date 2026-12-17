@@ -480,6 +480,21 @@ class PlexDataStore: ObservableObject {
         await TopShelfFeed.refresh()
     }
 
+    /// A library page's Refresh button (fork): the sidebar's libraries, Home's rows and every
+    /// library's rows, read from the server now. Nothing is emptied first, so what is on screen
+    /// stays until the new answer lands. The pages and the other servers follow the
+    /// `.plexDataNeedsRefresh` their caller posts afterwards.
+    func refreshFromServerNow() async {
+        guard let serverURL = authManager.selectedServerURL,
+              let token = authManager.selectedServerToken else { return }
+        PlexNetworkManager.shared.forgetRecentReads()
+        clearNextEpisodeCache()
+        await refreshLibraries()
+        await fetchHubsFromServer(serverURL: serverURL, token: token, updateLoading: false,
+                                  includeGlobalHubs: hubs.isEmpty)
+        await loadLibraryHubsIfNeeded(forceRefresh: true)
+    }
+
     /// Fast poll: refresh only the Continue Watching hub (small payload). When
     /// this tick coincides with the full poll the equality gate makes the second
     /// fetch a no-op, so the overlap is harmless.

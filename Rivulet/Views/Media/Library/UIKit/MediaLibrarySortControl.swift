@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2025-2026 Bain Gurley
 
-//  The library grid's header: title and item count on the left, Shuffle and the Sort
+//  The library grid's header: title and item count on the left, Refresh (fork), Shuffle and the Sort
 //  and View (Titles, Collections, Folders) menu buttons on the right. Only the buttons take focus.
 //  Up reaches them from any column of the grid below; Down reaches them only from a row above
 //  whose column overlaps them; Left and Right never enter them from outside.
@@ -211,6 +211,26 @@ final class SortButton: UIButton {
         iconView.image = UIImage(systemName: symbol, withConfiguration: Self.iconConfig)
     }
 
+    private static let spinKey = "sortButton.spin"
+
+    /// Turns the icon round and round while on: the header's Refresh, while the servers answer (fork).
+    /// Re-adds the turn when it is on but gone (a reused cell, a trip to the background).
+    func setSpinning(_ on: Bool) {
+        let layer = iconView.layer
+        guard on else {
+            layer.removeAnimation(forKey: Self.spinKey)
+            return
+        }
+        guard layer.animation(forKey: Self.spinKey) == nil else { return }
+        let spin = CABasicAnimation(keyPath: "transform.rotation.z")
+        spin.fromValue = 0
+        spin.toValue = 2 * Double.pi
+        spin.duration = 1
+        spin.repeatCount = .infinity
+        spin.isRemovedOnCompletion = false
+        layer.add(spin, forKey: Self.spinKey)
+    }
+
     // MARK: - Focus
 
     override var canBecomeFocused: Bool { isReachable?() ?? true }
@@ -282,6 +302,19 @@ final class MediaLibrarySortControl: UICollectionViewCell {
     private lazy var shuffleClearsTitle: NSLayoutConstraint = shuffleButton.leadingAnchor.constraint(
         greaterThanOrEqualTo: titleLabel.trailingAnchor, constant: 16)
 
+    /// Reads the library again from every server (fork): leftmost, shown when the page has a handler.
+    private let refreshButton: SortButton = {
+        let b = SortButton()
+        b.translatesAutoresizingMaskIntoConstraints = false
+        b.configure(sortName: String(localized: "Refresh"), symbol: "arrow.clockwise")
+        return b
+    }()
+    private var onRefresh: (() -> Void)?
+    private lazy var refreshClearsTitle: NSLayoutConstraint = refreshButton.leadingAnchor.constraint(
+        greaterThanOrEqualTo: titleLabel.trailingAnchor, constant: 16)
+    /// Refresh's trailing edge, against the leftmost button that shows; remade in `configure`.
+    private var refreshBeside: NSLayoutConstraint?
+
     /// The sort button's trailing edge: beside the View button while both
     /// show, otherwise at the cell edge. Not a UIStackView: its hiding
     /// constraint (width 0, required) fights SortButton's required internal
@@ -299,10 +332,11 @@ final class MediaLibrarySortControl: UICollectionViewCell {
     override init(frame: CGRect) {
         super.init(frame: frame)
         setup()
-        for button in [shuffleButton, sortButton, viewButton] {
+        for button in [shuffleButton, sortButton, viewButton, refreshButton] {
             button.isReachable = { [weak self] in self?.buttonsReachable() ?? true }
         }
         shuffleButton.addAction(UIAction { [weak self] _ in self?.onShuffle?() }, for: .primaryActionTriggered)
+        refreshButton.addAction(UIAction { [weak self] _ in self?.onRefresh?() }, for: .primaryActionTriggered)
     }
 
     @available(*, unavailable)
@@ -317,8 +351,13 @@ final class MediaLibrarySortControl: UICollectionViewCell {
         contentView.addSubview(sortButton)
         contentView.addSubview(viewButton)
         contentView.addSubview(shuffleButton)
+        contentView.addSubview(refreshButton)
 
         NSLayoutConstraint.activate([
+            // Refresh: left of the leftmost button that shows (configure() places it).
+            refreshButton.centerYAnchor.constraint(equalTo: contentView.centerYAnchor),
+            refreshButton.widthAnchor.constraint(greaterThanOrEqualToConstant: 160),
+
             // Shuffle: left of Sort, and shown only with it.
             shuffleButton.trailingAnchor.constraint(equalTo: sortButton.leadingAnchor, constant: -16),
             shuffleButton.centerYAnchor.constraint(equalTo: contentView.centerYAnchor),
@@ -362,7 +401,8 @@ final class MediaLibrarySortControl: UICollectionViewCell {
     /// buttons hide, which also takes them out of the focus graph.
     func configure(title: String, count: Int, sortName: String, sortMenu: UIMenu,
                    view: LibraryViewMode, viewMenu: UIMenu?, filterSummary: String? = nil,
-                   onShuffle: (() -> Void)? = nil) {
+                   onShuffle: (() -> Void)? = nil,
+                   onRefresh: (() -> Void)? = nil, isRefreshing: Bool = false) {
         titleLabel.text = title
         countLabel.text = view == .collections ? String(localized: "\(count) collections") : String(localized: "\(count) items")
         sortButton.configure(sortName: sortName)
@@ -377,6 +417,23 @@ final class MediaLibrarySortControl: UICollectionViewCell {
         let beside = !viewButton.isHidden
         NSLayoutConstraint.deactivate([beside ? sortAtEdge : sortBesideView])
         NSLayoutConstraint.activate([beside ? sortBesideView : sortAtEdge])
+        configureRefresh(onRefresh, isRefreshing: isRefreshing)
+    }
+
+    /// Refresh sits left of Shuffle, else Sort, else View, else at the edge (fork).
+    private func configureRefresh(_ handler: (() -> Void)?, isRefreshing: Bool) {
+        onRefresh = handler
+        refreshButton.isHidden = handler == nil
+        refreshButton.setSpinning(handler != nil && isRefreshing)
+        refreshBeside?.isActive = false
+        refreshBeside = nil
+        refreshClearsTitle.isActive = !refreshButton.isHidden
+        guard !refreshButton.isHidden else { return }
+        let neighbour = [shuffleButton, sortButton, viewButton].first { !$0.isHidden }
+        let beside = neighbour.map { refreshButton.trailingAnchor.constraint(equalTo: $0.leadingAnchor, constant: -16) }
+            ?? refreshButton.trailingAnchor.constraint(equalTo: contentView.trailingAnchor)
+        beside.isActive = true
+        refreshBeside = beside
     }
 
     // MARK: - Focus
@@ -402,7 +459,7 @@ final class MediaLibrarySortControl: UICollectionViewCell {
         guard let window, let focused = UIFocusSystem.focusSystem(for: self)?.focusedItem as? UIView else { return true }
         if focused.isDescendant(of: self) { return true }
         if focused.convert(focused.bounds, to: window).minY >= convert(bounds, to: window).maxY - 1 { return true }
-        let left = [shuffleButton, sortButton, viewButton].filter { !$0.isHidden }.map { $0.convert($0.bounds, to: window).minX }.min()
+        let left = [refreshButton, shuffleButton, sortButton, viewButton].filter { !$0.isHidden }.map { $0.convert($0.bounds, to: window).minX }.min()
         guard let left else { return false }
         return focused.convert(focused.bounds, to: window).maxX > left
     }
@@ -411,6 +468,6 @@ final class MediaLibrarySortControl: UICollectionViewCell {
     // this section rather than skipping past it entirely). A hidden sort button
     // is not focusable, so a programmatic request falls through to the View button.
     override var preferredFocusEnvironments: [UIFocusEnvironment] {
-        [sortButton, viewButton, shuffleButton]
+        [sortButton, viewButton, shuffleButton, refreshButton]
     }
 }
