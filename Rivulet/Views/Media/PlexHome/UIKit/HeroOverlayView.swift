@@ -478,6 +478,7 @@ final class HeroOverlayView: UIView {
                 v.trailingAnchor.constraint(equalTo: trailingAnchor)
             ])
             mediaItemOverlay = v
+            v.setRefresh(refreshHandler)
         }
 
         // Hide the PlexMetadata subviews so they don't overlap.
@@ -500,6 +501,14 @@ final class HeroOverlayView: UIView {
         updateAutoAdvanceTimer()
         if switchingRows { moveFocusToVisibleRow() }
     }
+
+    /// Home's Refresh button (fork), on whichever button row shows; nil hides it.
+    func setRefresh(_ handler: ((@escaping () -> Void) -> Void)?) {
+        refreshHandler = handler
+        buttonRow.onRefresh = handler
+        mediaItemOverlay?.setRefresh(handler)
+    }
+    private var refreshHandler: ((@escaping () -> Void) -> Void)?
 
     /// Forward per-item primary-action state to the MediaItem overlay
     /// (no-op in PlexMetadata mode).
@@ -543,6 +552,9 @@ final class MediaItemHeroOverlayView: UIView {
     var pageCount: Int { items.count }
 
     func setDotProgress(duration: TimeInterval?) { pagingDots.setProgress(duration: duration) }
+
+    /// Home's Refresh button (fork); nil hides it.
+    func setRefresh(_ handler: ((@escaping () -> Void) -> Void)?) { buttonRow.onRefresh = handler }
 
     // MARK: - Subviews (layout mirrors HeroOverlayView)
 

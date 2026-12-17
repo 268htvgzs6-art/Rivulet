@@ -2008,11 +2008,30 @@ final class PlexHomeViewController: UIViewController {
             loadGridPage(containing: 0)   // a grid that never loaded (an empty library) asks now
             loadAlphabetIndex()
             await refreshThisLibraryHubs()
-            // The other servers' reload runs on its own; wait for it so the icon stops when all is in.
-            for await loading in ServerDataStore.shared.$isLoading.values where !loading { break }
+            await Self.otherServersLoaded()
             isRefreshingFromServer = false
             refreshSortHeaderCount()
         }
+    }
+
+    /// Home's hero Refresh (fork): the same reads as a library page's, for Home. Home itself repaints
+    /// (Continue Watching, promoted and personal rows) on the notification. Nil on every other page.
+    private var homeRefreshHandler: ((@escaping () -> Void) -> Void)? {
+        guard case .home = mode else { return nil }
+        return { done in
+            Task { @MainActor in
+                await PlexDataStore.shared.refreshFromServerNow()
+                NotificationCenter.default.post(name: .plexDataNeedsRefresh, object: nil)
+                await Self.otherServersLoaded()
+                done()
+            }
+        }
+    }
+
+    /// The Jellyfin and Emby reload runs on its own after the notification; wait for it so a
+    /// Refresh arrow stops only when everything is in.
+    private static func otherServersLoaded() async {
+        for await loading in ServerDataStore.shared.$isLoading.values where !loading { break }
     }
 
     /// The sort menu: this library's options, the active one checked.
@@ -3414,6 +3433,7 @@ final class PlexHomeViewController: UIViewController {
                     } : nil
                 ))
                 cell.overlay.autoAdvanceGate = { [weak self] in self?.heroCanAutoAdvance ?? false }
+                cell.overlay.setRefresh(homeRefreshHandler)
                 if heroCurrentIndex < section.heroMediaItems.count {
                     applyMediaItemHeroState(for: section.heroMediaItems[heroCurrentIndex], on: cell)
                 }
@@ -3436,6 +3456,7 @@ final class PlexHomeViewController: UIViewController {
                 onPlay: { [weak self] item in self?.playItemDirectly(item) }
             ))
             cell.overlay.autoAdvanceGate = { [weak self] in self?.heroCanAutoAdvance ?? false }
+            cell.overlay.setRefresh(homeRefreshHandler)
             return cell
 
         case .continueWatching, .recentlyAdded, .recommendations, .watchlist, .discoverList, .searchGrid, .searchPeople, .liveChannels:

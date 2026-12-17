@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2025-2026 Bain Gurley
 
-// The hero's four buttons: Play, Watchlist, Info, Next.
+// The hero's buttons: Play, Watchlist, Info, Refresh (fork, Home only), Next.
 // Unfocused: white 20% fill, UIGlassEffect, 0.5pt stroke. Focused: solid white, 10 pt growth.
 // Pressed: -5% scale. Springs: focus (0.25, 0.8), press (0.15, 0.9).
 
@@ -19,6 +19,8 @@ final class HeroButtonRowView: UIView {
     let playButton = HeroPillButton()
     let watchlistButton = HeroCircleButton()
     let infoButton = HeroCircleButton()
+    /// Home's Refresh (fork): reads every server again. Hidden unless `onRefresh` is set.
+    let refreshButton = HeroCircleButton()
     let nextButton = HeroCircleButton()
 
     private let stack = UIStackView()
@@ -83,6 +85,11 @@ final class HeroButtonRowView: UIView {
     var onInfo: (() -> Void)?
     var onNext: (() -> Void)?
     var onPrevious: (() -> Void)?
+    /// Refresh's work (fork): called with a completion that stops the turning arrow. Nil hides the button.
+    var onRefresh: ((@escaping () -> Void) -> Void)? {
+        didSet { refreshButton.isHidden = onRefresh == nil }
+    }
+    private var isRefreshing = false
 
     // MARK: - Init
 
@@ -95,16 +102,19 @@ final class HeroButtonRowView: UIView {
         watchlistButton.setImage(UIImage(systemName: "plus"), for: .normal)
         infoButton.setImage(UIImage(systemName: "info.circle"), for: .normal)
         nextButton.setImage(UIImage(systemName: "chevron.right"), for: .normal)
+        refreshButton.setImage(UIImage(systemName: "arrow.clockwise"), for: .normal)
 
         playButton.accessibilityLabel = String(localized: "Play")
         watchlistButton.accessibilityLabel = String(localized: "Toggle Watchlist")
         infoButton.accessibilityLabel = String(localized: "More info")
         nextButton.accessibilityLabel = String(localized: "Next featured item")
+        refreshButton.accessibilityLabel = String(localized: "Refresh")
 
         playButton.addTarget(self, action: #selector(playTapped), for: .primaryActionTriggered)
         watchlistButton.addTarget(self, action: #selector(watchlistTapped), for: .primaryActionTriggered)
         infoButton.addTarget(self, action: #selector(infoTapped), for: .primaryActionTriggered)
         nextButton.addTarget(self, action: #selector(nextTapped), for: .primaryActionTriggered)
+        refreshButton.addTarget(self, action: #selector(refreshTapped), for: .primaryActionTriggered)
 
         stack.axis = .horizontal
         stack.spacing = HeroPillButton.rowGap
@@ -113,8 +123,11 @@ final class HeroButtonRowView: UIView {
         stack.addArrangedSubview(playButton)
         stack.addArrangedSubview(watchlistButton)
         stack.addArrangedSubview(infoButton)
+        // Before Next, which stays last: Right from Next pages the hero.
+        stack.addArrangedSubview(refreshButton)
         stack.addArrangedSubview(nextButton)
         nextButton.isHidden = true
+        refreshButton.isHidden = true
         // Gated until focus actually enters the hero, so a directional entry
         // from the rows can only land on the landing button (Next, else Play).
         setSecondaryButtonsFocusable(false)
@@ -170,6 +183,7 @@ final class HeroButtonRowView: UIView {
         playButton.isFocusEnabled = on || !landsOnNext
         watchlistButton.isFocusEnabled = on
         infoButton.isFocusEnabled = on
+        refreshButton.isFocusEnabled = on
         nextButton.isFocusEnabled = on || landsOnNext
     }
 
@@ -251,6 +265,15 @@ final class HeroButtonRowView: UIView {
     @objc private func watchlistTapped() { onWatchlist?() }
     @objc private func infoTapped() { onInfo?() }
     @objc private func nextTapped() { onNext?() }
+    @objc private func refreshTapped() {
+        guard let onRefresh, !isRefreshing else { return }
+        isRefreshing = true
+        refreshButton.setSpinning(true)
+        onRefresh { [weak self] in
+            self?.isRefreshing = false
+            self?.refreshButton.setSpinning(false)
+        }
+    }
 }
 
 // MARK: - Pill button (Play)
@@ -507,6 +530,25 @@ final class HeroCircleButton: UIControl {
 
     func setImage(_ image: UIImage?, for state: UIControl.State) {
         iconView.image = image?.withConfiguration(UIImage.SymbolConfiguration(pointSize: 24, weight: .semibold))
+    }
+
+    private static let spinKey = "heroCircle.spin"
+
+    /// Turns the icon round and round while on: Home's Refresh, while the servers answer (fork).
+    func setSpinning(_ on: Bool) {
+        let layer = iconView.layer
+        guard on else {
+            layer.removeAnimation(forKey: Self.spinKey)
+            return
+        }
+        guard layer.animation(forKey: Self.spinKey) == nil else { return }
+        let spin = CABasicAnimation(keyPath: "transform.rotation.z")
+        spin.fromValue = 0
+        spin.toValue = 2 * Double.pi
+        spin.duration = 1
+        spin.repeatCount = .infinity
+        spin.isRemovedOnCompletion = false
+        layer.add(spin, forKey: Self.spinKey)
     }
 
     // MARK: - Focus
