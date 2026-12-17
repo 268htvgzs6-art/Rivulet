@@ -155,6 +155,10 @@ struct WhatsNewView: View {
     // MARK: - Changelog Data
 
     static let changelogs: [(version: String, features: [String])] = [
+        ("1.6.13 (145)", [
+            "> This is a community fork of Rivulet, not an official Rivulet release. Changes since 1.6.12 (144) are below.",
+            "MyAnimeList scores now also show for anime matched by name and year, such as Chinese animation",
+        ]),
         ("1.6.12 (144)", [
             "> This is a community fork of Rivulet, not an official Rivulet release. Changes since 1.6.11 (143) are below.",
             "Home has a Refresh button too, beside Info at the top, to load what was just added to your servers",

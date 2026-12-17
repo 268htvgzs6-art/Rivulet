@@ -1,6 +1,10 @@
-## About this fork (1.6.12)
+## About this fork (1.6.13)
 
 This is a community fork of [l984-451/Rivulet](https://github.com/l984-451/Rivulet), based on Rivulet 1.3.1 (129). It is not affiliated with or endorsed by Rivulet's author, and the upstream repository remains the official app. Each change is its own commit, so it can be offered upstream on its own.
+
+Changes in 1.6.13:
+
+- Anime: a MyAnimeList score now also shows for anime the public id list cannot link (often Chinese and Korean animation), matched on the device by name, including native names, and year from the bundled file (tvOS)
 
 Changes in 1.6.12:
 
