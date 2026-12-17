@@ -4,6 +4,10 @@
 // MyAnimeList scores for anime, shown beside the rating on a detail page. The scores come from
 // a file bundled with the app at build time; nothing is asked of any server. A title found in
 // the file is anime. No file means no feature: no row in Settings, no mark, no error.
+// Fork: MyAnimeList entries the public id list cannot link to TVDB or TMDB (often Chinese and
+// Korean animation) are also listed by name (every MAL title: main, English, native, synonyms)
+// and start year. A page falls back to those, on the device, only for an animation title its ids
+// did not find.
 
 import Foundation
 import os
@@ -17,6 +21,35 @@ nonisolated private struct AnimeScoreFile: Decodable {
     let tmdbShow: [String: Int]?    // "<tmdb tv id>:<season>"
     let tmdbMovie: [String: Int]?   // "<tmdb movie id>"
     let imdbMovie: [String: Int]?   // "tt1234567", lowercase
+    let titleShow: [String: Int]?   // "<title key>|<start year>", TV, ONA and OVA entries with no id link (fork)
+    let titleMovie: [String: Int]?  // the same for films (fork)
+}
+
+/// What a page knows about a title besides its ids, for the name fallback (fork).
+nonisolated struct AnimeTitleHint: Sendable, Equatable {
+    let names: [String]
+    let year: Int?
+    let genres: [String]
+
+    init(names: [String?], year: Int?, genres: [String]) {
+        self.names = names.compactMap { $0 }.filter { !$0.isEmpty }
+        self.year = year
+        self.genres = genres
+    }
+
+    /// Only animation is matched by name: a live-action show may share a name and a year.
+    var isAnimation: Bool { genres.contains { $0.lowercased().contains("anim") } }
+
+    /// The key the scores file uses: compatibility-normalised, lowercased, a trailing "(2026)" dropped,
+    /// then letters and digits only (Chinese, Japanese and Korean characters are letters).
+    /// anime-scores.py's `title_key` must stay the same.
+    static func key(_ name: String) -> String {
+        var text = name.precomposedStringWithCompatibilityMapping.lowercased()
+        if let year = text.range(of: #"\s*\((19|20)\d\d\)\s*$"#, options: .regularExpression) {
+            text.removeSubrange(year)
+        }
+        return String(text.filter { $0.isLetter || $0.isNumber })
+    }
 }
 
 /// The bundled table: one score per key, in hundredths (854 = 8.54).
@@ -29,6 +62,8 @@ nonisolated struct AnimeScoreTable: Sendable {
     private let tmdbShow: [String: Int]
     private let tmdbMovie: [String: Int]
     private let imdbMovie: [String: Int]
+    private let titleShow: [String: Int]
+    private let titleMovie: [String: Int]
 
     /// Nil for anything but a well-formed file of the format this build reads.
     init?(data: Data) {
@@ -40,6 +75,8 @@ nonisolated struct AnimeScoreTable: Sendable {
         tmdbShow = file.tmdbShow ?? [:]
         tmdbMovie = file.tmdbMovie ?? [:]
         imdbMovie = file.imdbMovie ?? [:]
+        titleShow = file.titleShow ?? [:]
+        titleMovie = file.titleMovie ?? [:]
     }
 
     /// A show's season, by the SHOW's ids. `season` nil (the show's own page) reads season 1;
@@ -59,6 +96,23 @@ nonisolated struct AnimeScoreTable: Sendable {
         if let id = ids["tmdb"] { raw = tmdbMovie[id] }
         if raw == nil, let id = ids["imdb"] { raw = imdbMovie[id.lowercased()] }
         return Self.value(raw)
+    }
+
+    /// By name and start year (a year either side too), for an animation title whose ids found
+    /// nothing (fork). A show only for its own page and season 1: later seasons are other entries.
+    func titleScore(movie: Bool, hint: AnimeTitleHint, season: Int?) -> Double? {
+        guard hint.isAnimation, let year = hint.year else { return nil }
+        if !movie { guard (season ?? 1) == 1 else { return nil } }
+        let map = movie ? titleMovie : titleShow
+        guard !map.isEmpty else { return nil }
+        for name in hint.names {
+            let key = AnimeTitleHint.key(name)
+            guard key.count >= 2 else { continue }
+            for candidate in [year, year - 1, year + 1] {
+                if let raw = map["\(key)|\(candidate)"] { return Self.value(raw) }
+            }
+        }
+        return nil
     }
 
     private static func value(_ raw: Int?) -> Double? {
@@ -104,14 +158,19 @@ nonisolated enum AnimeScores {
     static func install(_ new: AnimeScoreTable?) { table.withLock { $0 = new } }
 
     /// What a page shows; nil when off, not loaded yet, or the title is not in the file.
-    /// `ids` are the film's own, or the SHOW's for a show, season or episode.
-    static func score(kind: MediaKind, ids: [String: String], season: Int?) -> Double? {
-        guard isEnabled, !ids.isEmpty, let table = loaded else { return nil }
+    /// `ids` are the film's own, or the SHOW's for a show, season or episode; `title` likewise
+    /// (fork), read only when the ids find nothing.
+    static func score(kind: MediaKind, ids: [String: String], season: Int?, title: AnimeTitleHint? = nil) -> Double? {
+        guard isEnabled, let table = loaded else { return nil }
+        let byID: Double?
         switch kind {
-        case .movie: return table.movieScore(ids: ids)
-        case .show: return table.showScore(ids: ids, season: nil)
-        case .season, .episode: return table.showScore(ids: ids, season: season)
+        case .movie: byID = ids.isEmpty ? nil : table.movieScore(ids: ids)
+        case .show: byID = ids.isEmpty ? nil : table.showScore(ids: ids, season: nil)
+        case .season, .episode: byID = ids.isEmpty ? nil : table.showScore(ids: ids, season: season)
         default: return nil
         }
+        if let byID { return byID }
+        guard let title else { return nil }
+        return table.titleScore(movie: kind == .movie, hint: title, season: kind == .show ? nil : season)
     }
 }

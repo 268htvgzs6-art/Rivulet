@@ -64,6 +64,8 @@ final class MediaItemDetailPageViewController: UIViewController {
     private let animeScoreSlot = UIStackView()
     /// The show's ids, kept from `loadDetail`: the episode's own ids are not the show's.
     private var showExternalIDs: [String: String] = [:]
+    /// The show's names, year and genres, for the MyAnimeList name fallback (fork).
+    private var showTitleHint: AnimeTitleHint?
     private let themeIndicator = ThemeMusicIndicatorView()
     private var playButton: FocusableActionButton?
     private weak var lastFocusedHeroButton: FocusableActionButton?
@@ -571,6 +573,8 @@ final class MediaItemDetailPageViewController: UIViewController {
                 await MainActor.run {
                     self.show = showDetail.item
                     self.showExternalIDs = showDetail.externalIDs
+                    self.showTitleHint = AnimeTitleHint(names: [showDetail.item.title, showDetail.item.sortTitle],
+                                                        year: showDetail.item.year, genres: showDetail.genres)
                     self.applyAnimeScore()
                     if (self.showTitleLabel.text ?? "").isEmpty { self.setShowTitle(showDetail.item.title) }
                 }
@@ -593,7 +597,7 @@ final class MediaItemDetailPageViewController: UIViewController {
         animeScoreSlot.arrangedSubviews.forEach { $0.removeFromSuperview() }
         guard item.kind == .episode else { return }
         let season = detail?.item.seasonNumber ?? item.seasonNumber
-        if let score = AnimeScores.score(kind: .episode, ids: showExternalIDs, season: season) {
+        if let score = AnimeScores.score(kind: .episode, ids: showExternalIDs, season: season, title: showTitleHint) {
             animeScoreSlot.addArrangedSubview(MediaDetailChromeView.animeScoreView(score, alpha: 0.75))
         }
         animeScoreSlot.isHidden = animeScoreSlot.arrangedSubviews.isEmpty

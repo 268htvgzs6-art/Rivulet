@@ -7,7 +7,8 @@ final class AnimeScoresTests: XCTestCase {
     private static let fixture = """
     {"format":1,"built":"2026-01-01","source":"Test data",
      "tvdb":{"100:1":854,"100:2":891,"200:1":0,"201:1":1001},
-     "tmdbShow":{"300:1":777},"tmdbMovie":{"100":866},"imdbMovie":{"tt0000001":912}}
+     "tmdbShow":{"300:1":777},"tmdbMovie":{"100":866},"imdbMovie":{"tt0000001":912},
+     "titleShow":{"falsememory|2026":871,"记忆管理局|2026":871},"titleMovie":{"suzume|2022":786}}
     """
 
     private var table: AnimeScoreTable!
@@ -79,6 +80,44 @@ final class AnimeScoresTests: XCTestCase {
         XCTAssertEqual(AnimeScores.score(kind: .movie, ids: ["tmdb": "100"], season: nil), 8.66)
         XCTAssertNil(AnimeScores.score(kind: .collection, ids: ["tvdb": "100"], season: 1))
         XCTAssertNil(AnimeScores.score(kind: .show, ids: [:], season: nil))
+    }
+
+    // MARK: Name fallback (fork)
+
+    private func hint(_ names: [String], _ year: Int?, _ genres: [String] = ["Animation", "Action"]) -> AnimeTitleHint {
+        AnimeTitleHint(names: names, year: year, genres: genres)
+    }
+
+    func test_titleKey_dropsYearCasePunctuationAndKeepsCJK() {
+        XCTAssertEqual(AnimeTitleHint.key("False Memory (2026)"), "falsememory")
+        XCTAssertEqual(AnimeTitleHint.key("FALSE  MEMORY!"), "falsememory")
+        XCTAssertEqual(AnimeTitleHint.key("记忆管理局"), "记忆管理局")
+        XCTAssertEqual(AnimeTitleHint.key("Ｆａｌｓｅ Memory"), "falsememory")   // full-width letters
+    }
+
+    func test_title_showByNameAndYear() {
+        XCTAssertEqual(AnimeScores.score(kind: .show, ids: ["tvdb": "999"], season: nil,
+                                         title: hint(["False Memory"], 2026)), 8.71)
+        XCTAssertEqual(AnimeScores.score(kind: .show, ids: [:], season: nil,
+                                         title: hint(["Something Else", "记忆管理局"], 2025)), 8.71)
+        XCTAssertEqual(AnimeScores.score(kind: .season, ids: [:], season: 1, title: hint(["False Memory"], 2026)), 8.71)
+        XCTAssertEqual(AnimeScores.score(kind: .episode, ids: [:], season: 1, title: hint(["False Memory"], 2026)), 8.71)
+    }
+
+    func test_title_guards() {
+        // Another year, a later season, no year, or not animation: no match.
+        XCTAssertNil(AnimeScores.score(kind: .show, ids: [:], season: nil, title: hint(["False Memory"], 2020)))
+        XCTAssertNil(AnimeScores.score(kind: .season, ids: [:], season: 2, title: hint(["False Memory"], 2026)))
+        XCTAssertNil(AnimeScores.score(kind: .show, ids: [:], season: nil, title: hint(["False Memory"], nil)))
+        XCTAssertNil(AnimeScores.score(kind: .show, ids: [:], season: nil, title: hint(["False Memory"], 2026, ["Drama"])))
+        // Films and shows keep separate name maps.
+        XCTAssertNil(AnimeScores.score(kind: .movie, ids: [:], season: nil, title: hint(["False Memory"], 2026)))
+        XCTAssertEqual(AnimeScores.score(kind: .movie, ids: [:], season: nil, title: hint(["Suzume"], 2022)), 7.86)
+    }
+
+    func test_title_idsWinOverName() {
+        XCTAssertEqual(AnimeScores.score(kind: .show, ids: ["tvdb": "100"], season: nil,
+                                         title: hint(["False Memory"], 2026)), 8.54)
     }
 
     func test_score_offOrNoTable() {

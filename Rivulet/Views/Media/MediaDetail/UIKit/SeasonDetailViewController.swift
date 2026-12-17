@@ -452,7 +452,9 @@ final class SeasonDetailViewController: UIViewController, UICollectionViewDelega
 
     /// The season's MyAnimeList score, by the SHOW's ids and this season's number.
     private var animeScore: Double? {
-        AnimeScores.score(kind: .season, ids: showDetail?.externalIDs ?? [:], season: season.seasonNumber)
+        AnimeScores.score(kind: .season, ids: showDetail?.externalIDs ?? [:], season: season.seasonNumber,
+                          title: showDetail.map { AnimeTitleHint(names: [$0.item.title, $0.item.sortTitle],
+                                                                 year: $0.item.year, genres: $0.genres) })
     }
 
     private func loadLogo() {

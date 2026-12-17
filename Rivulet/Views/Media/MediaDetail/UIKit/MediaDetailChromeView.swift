@@ -957,7 +957,10 @@ final class MediaDetailChromeView: UIView {
         guard item.kind == .show || item.kind == .movie else { return nil }
         var ids = detail?.externalIDs ?? [:]
         if ids.isEmpty { ids = item.externalIDs ?? [:] }
-        return AnimeScores.score(kind: item.kind, ids: ids, season: nil)
+        let shown = detail?.item ?? item
+        let title = AnimeTitleHint(names: [shown.title, shown.sortTitle], year: shown.year,
+                                   genres: detail?.genres ?? item.genres ?? [])
+        return AnimeScores.score(kind: item.kind, ids: ids, season: nil, title: title)
     }
 
     /// The score (glyph or source name, then value), the MyAnimeList score when there is one, and
