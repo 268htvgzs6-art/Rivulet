@@ -1,6 +1,10 @@
-## About this fork (1.6.17)
+## About this fork (1.6.18)
 
 This is a community fork of [l984-451/Rivulet](https://github.com/l984-451/Rivulet), based on Rivulet 1.3.1 (129). It is not affiliated with or endorsed by Rivulet's author, and the upstream repository remains the official app. Each change is its own commit, so it can be offered upstream on its own.
+
+Changes in 1.6.18:
+
+- Detail page: the format badges are drawn as in the Apple TV app, in one gray: Dolby Vision, Dolby Atmos, HDR10+, HDR10, HLG and DTS:X as their logos, 4K and HD filled with the text cut out, and outlined badges for where the file came from (UHD Blu-ray, Blu-ray, REMUX, WEB-DL, WEBRip, HDTV, DVD, read from the file and folder name on the server; nothing is looked up online), IMAX (from the name, when there is no edition), 3D, CC, SDH and AD. A file the server calls HDR10 shows HDR10+ when its name says so; an SDR file never shows HDR from its name (tvOS)
 
 Changes in 1.6.17:
 
