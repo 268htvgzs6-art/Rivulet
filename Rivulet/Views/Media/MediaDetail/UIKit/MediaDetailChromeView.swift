@@ -917,6 +917,8 @@ final class MediaDetailChromeView: UIView {
 
     /// Apple dims the whole metadata row, text and badges alike.
     private static let qualityRowAlpha: CGFloat = 0.75
+    /// Between two format badges; the iOS build's 7 pt at its 16 pt badge height.
+    private static let formatBadgeSpacing: CGFloat = 10
 
     private func rebuildQualityRow(item: MediaItem, detail: MediaItemDetail?) {
         qualityRow.arrangedSubviews.forEach { $0.removeFromSuperview() }
@@ -930,7 +932,8 @@ final class MediaDetailChromeView: UIView {
             parts.append(String(year))
         }
         if let runtime = item.runtime, runtime > 0 { parts.append(Self.formatRuntime(runtime)) }
-        if let edition = detail?.item.editionTitle ?? item.editionTitle, !edition.isEmpty { parts.append(edition) }
+        let edition = detail?.item.editionTitle ?? item.editionTitle
+        if let edition, !edition.isEmpty { parts.append(edition) }
 
         if !parts.isEmpty {
             qualityRow.addArrangedSubview(
@@ -944,9 +947,17 @@ final class MediaDetailChromeView: UIView {
                                   alpha: Self.qualityRowAlpha).forEach(qualityRow.addArrangedSubview)
         }
 
-        for badge in (detail?.primarySource ?? playTargetSource)?.detailBadges ?? [] {
-            qualityRow.addArrangedSubview(Self.makeBadge(badge, alpha: Self.qualityRowAlpha,
-                                                         filled: MediaSource.filledBadges.contains(badge)))
+        // The file's formats as the Apple TV app draws them, logos and boxes in the row's one gray (fork).
+        if let source = detail?.primarySource ?? playTargetSource {
+            let gray = UIColor.white.withAlphaComponent(Self.qualityRowAlpha)
+            var previous: UIView?
+            for badge in DetailFormatBadges.badges(for: source, edition: edition) {
+                let view = DetailFormatBadges.view(for: badge, gray: gray)
+                // Closer together than the row's other parts, as on iOS.
+                if let previous { qualityRow.setCustomSpacing(Self.formatBadgeSpacing, after: previous) }
+                qualityRow.addArrangedSubview(view)
+                previous = view
+            }
         }
         // Last, so the note trails the score and the badges.
         qualityRow.addArrangedSubview(themeIndicator)
