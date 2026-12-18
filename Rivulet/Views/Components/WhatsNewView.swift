@@ -155,6 +155,11 @@ struct WhatsNewView: View {
     // MARK: - Changelog Data
 
     static let changelogs: [(version: String, features: [String])] = [
+        ("1.6.17 (149)", [
+            "> This is a community fork of Rivulet, not an official Rivulet release. Changes since 1.6.16 (148) are below.",
+            "Pressing play after a pause no longer leaves the bar over the picture: it goes away at once",
+            "Skipping back or forward no longer brings up the bar: a small chip in the bottom-right corner shows the skip, with the total when you press more than once",
+        ]),
         ("1.6.16 (148)", [
             "> This is a community fork of Rivulet, not an official Rivulet release. Changes since 1.6.15 (147) are below.",
             "In the player, Up and Down now work the same every time, also after the bar has gone away: the first Down shows the bar, the next opens Info, by click or by swipe",

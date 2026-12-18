@@ -1,6 +1,10 @@
-## About this fork (1.6.16)
+## About this fork (1.6.17)
 
 This is a community fork of [l984-451/Rivulet](https://github.com/l984-451/Rivulet), based on Rivulet 1.3.1 (129). It is not affiliated with or endorsed by Rivulet's author, and the upstream repository remains the official app. Each change is its own commit, so it can be offered upstream on its own.
+
+Changes in 1.6.17:
+
+- Player: playing again after a pause takes the controls down at once instead of leaving them over the picture for 8 seconds (an open menu or Info pane stays); a skip with the controls hidden no longer brings the bar up, and a small glass chip in the bottom-right corner shows the skip instead (the 15-second glyph, and the run's total from the second press), above the Skip Intro button when that is up (tvOS)
 
 Changes in 1.6.16:
 
