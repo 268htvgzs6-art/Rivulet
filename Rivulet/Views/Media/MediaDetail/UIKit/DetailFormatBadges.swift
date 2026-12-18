@@ -6,8 +6,9 @@ import UIKit
 /// A title's file formats on the detail page, as the Apple TV app shows them (fork, ported from the
 /// iOS build's IOSFormatBadges): 4K and HD filled with the text cut out; Dolby Vision, HDR10+, HDR10,
 /// HLG, Dolby Atmos and DTS:X as their logos; and the rest outlined: the disc or stream the file came
-/// from (read from its name on the server), IMAX, 3D, CC, SDH and AD. Channels and plain codecs are
-/// left to the Info popup, and the edition to the year and runtime text. Nothing is looked up elsewhere.
+/// from (read from its name on the server), IMAX, CC, SDH and AD. Channels and plain codecs are left
+/// to the Info popup, and the edition to the year and runtime text. No 3D badge (the owner's call).
+/// Nothing is looked up elsewhere.
 enum DetailFormatBadges {
     enum Badge: Hashable {
         case filled(String)
@@ -18,7 +19,7 @@ enum DetailFormatBadges {
         case mark(String)
     }
 
-    /// 4K, the range, the source, IMAX and 3D, then the sound, then CC, SDH and AD.
+    /// 4K, the range, the source and IMAX, then the sound, then CC, SDH and AD.
     /// `edition` is the one the year and runtime text shows: with one, IMAX is not read from the name.
     static func badges(for source: MediaSource, edition: String?) -> [Badge] {
         var badges: [Badge] = []
@@ -36,7 +37,6 @@ enum DetailFormatBadges {
         badges += release.labels(fourK: source.definitionBadge == "4K").map(Badge.outlined)
         let hasEdition = !(edition?.trimmingCharacters(in: .whitespaces).isEmpty ?? true)
         if !hasEdition, release.isIMAX { badges.append(.outlined("IMAX")) }
-        if source.is3D { badges.append(.outlined("3D")) }
         if let sound = source.audioBadge {
             if sound.hasSuffix("Atmos") {
                 badges.append(.dolby("ATMOS"))
@@ -100,6 +100,8 @@ extension DetailFormatBadges {
     /// The boxes' height, Apple's badge cap; the logos get 2 pt more, as on iOS. Every size below
     /// is the iOS build's, scaled from its 16 pt badge.
     static let height: CGFloat = 22
+    /// Between two badges; the iOS build's 7 pt at its 16 pt badge height.
+    static let spacing: CGFloat = 10
 
     /// One badge as a fixed-size image, drawn in `gray`, the one tone of the whole row.
     static func view(for badge: Badge, gray: UIColor) -> UIView {

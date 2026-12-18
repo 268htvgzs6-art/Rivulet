@@ -334,7 +334,7 @@ final class MediaItemDetailPageViewController: UIViewController {
         dateRow.addArrangedSubview(animeScoreSlot)
         badgeRow.axis = .horizontal
         badgeRow.alignment = .center
-        badgeRow.spacing = 12
+        badgeRow.spacing = DetailFormatBadges.spacing
         dateRow.addArrangedSubview(badgeRow)
         themeIndicator.show = item.themeMusicShowRef
         dateRow.addArrangedSubview(themeIndicator)
@@ -613,8 +613,12 @@ final class MediaItemDetailPageViewController: UIViewController {
         showExtras(detail)
         if scrollStage > 0 { setScrollStage(scrollStage) }
         badgeRow.arrangedSubviews.forEach { $0.removeFromSuperview() }
-        for text in detail.primarySource?.detailBadges ?? [] {
-            badgeRow.addArrangedSubview(Self.badge(text, filled: MediaSource.filledBadges.contains(text)))
+        // The file's formats drawn as on the title page, in the date row's gray (fork).
+        if let source = detail.primarySource {
+            let gray = UIColor.white.withAlphaComponent(0.75)
+            for badge in DetailFormatBadges.badges(for: source, edition: detail.item.editionTitle) {
+                badgeRow.addArrangedSubview(DetailFormatBadges.view(for: badge, gray: gray))
+            }
         }
         addVersionsButton(detail)
     }

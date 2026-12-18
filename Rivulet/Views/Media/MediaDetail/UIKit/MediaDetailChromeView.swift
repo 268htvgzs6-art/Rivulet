@@ -917,8 +917,6 @@ final class MediaDetailChromeView: UIView {
 
     /// Apple dims the whole metadata row, text and badges alike.
     private static let qualityRowAlpha: CGFloat = 0.75
-    /// Between two format badges; the iOS build's 7 pt at its 16 pt badge height.
-    private static let formatBadgeSpacing: CGFloat = 10
 
     private func rebuildQualityRow(item: MediaItem, detail: MediaItemDetail?) {
         qualityRow.arrangedSubviews.forEach { $0.removeFromSuperview() }
@@ -954,7 +952,7 @@ final class MediaDetailChromeView: UIView {
             for badge in DetailFormatBadges.badges(for: source, edition: edition) {
                 let view = DetailFormatBadges.view(for: badge, gray: gray)
                 // Closer together than the row's other parts, as on iOS.
-                if let previous { qualityRow.setCustomSpacing(Self.formatBadgeSpacing, after: previous) }
+                if let previous { qualityRow.setCustomSpacing(DetailFormatBadges.spacing, after: previous) }
                 qualityRow.addArrangedSubview(view)
                 previous = view
             }

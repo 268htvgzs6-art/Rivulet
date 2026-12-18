@@ -9,7 +9,7 @@
 import XCTest
 @testable import Rivulet
 
-/// The detail page's format badges (fork): logos, the source from the file name, IMAX, 3D, and the order.
+/// The detail pages' format badges (fork): logos, the source from the file name, IMAX, no 3D, and the order.
 final class DetailFormatBadgesTests: XCTestCase {
     private func audio(_ codec: String, profile: String?, layout: String) -> AudioTrack {
         AudioTrack(
@@ -77,10 +77,11 @@ final class DetailFormatBadgesTests: XCTestCase {
                        [.filled("HD"), .outlined("Blu-ray"), .outlined("IMAX")])
     }
 
-    func test_3D_afterTheSource() {
-        XCTAssertEqual(DetailFormatBadges.badges(for: source(height: 1080, fileName: "Avatar.2009.1080p.BluRay.mkv",
+    /// No 3D badge, even when the server marks the file 3D.
+    func test_3D_isNotShown() {
+        XCTAssertEqual(DetailFormatBadges.badges(for: source(height: 1080, fileName: "Avatar.2009.1080p.BluRay.3D.mkv",
                                                              is3D: true), edition: nil),
-                       [.filled("HD"), .outlined("Blu-ray"), .outlined("3D")])
+                       [.filled("HD"), .outlined("Blu-ray")])
     }
 
     func test_accessibilityLast() {
