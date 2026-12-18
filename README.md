@@ -1,6 +1,10 @@
-## About this fork (1.6.13)
+## About this fork (1.6.14)
 
 This is a community fork of [l984-451/Rivulet](https://github.com/l984-451/Rivulet), based on Rivulet 1.3.1 (129). It is not affiliated with or endorsed by Rivulet's author, and the upstream repository remains the official app. Each change is its own commit, so it can be offered upstream on its own.
+
+Changes in 1.6.14:
+
+- Subtitles: a Subtitle Size setting, 50% to 200% of the Apple TV caption style's size in 10% steps, in Settings > Playback and as a Size stepper in the player's Subtitles menu; it applies to plain, styled (ASS) and picture (PGS) subtitles (tvOS)
 
 Changes in 1.6.13:
 
