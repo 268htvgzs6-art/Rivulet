@@ -1,6 +1,10 @@
-## About this fork (1.6.19)
+## About this fork (1.6.20)
 
 This is a community fork of [l984-451/Rivulet](https://github.com/l984-451/Rivulet), based on Rivulet 1.3.1 (129). It is not affiliated with or endorsed by Rivulet's author, and the upstream repository remains the official app. Each change is its own commit, so it can be offered upstream on its own.
+
+Changes in 1.6.20:
+
+- Settings: every setting's name and explanation rewritten in plain, short words, so a first-time user can tell what each one changes; jargon names renamed (for example Hero is now Top Banner, Community Marker Database is now Find Skip Times Online, skip buttons read Button, Auto-Skip or Off), explanations that were wrong for this fork corrected (Rating no longer claims a Rotten Tomatoes fallback), and the settings that had no explanation got one (tvOS)
 
 Changes in 1.6.19:
 
