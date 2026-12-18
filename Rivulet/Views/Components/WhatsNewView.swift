@@ -155,6 +155,10 @@ struct WhatsNewView: View {
     // MARK: - Changelog Data
 
     static let changelogs: [(version: String, features: [String])] = [
+        ("1.6.19 (151)", [
+            "> This is a community fork of Rivulet, not an official Rivulet release. Changes since 1.6.18 (150) are below.",
+            "An episode's page now shows its formats the same way as a title's page: the Dolby Vision, Dolby Atmos, HDR10+, HDR10, HLG and DTS:X logos, and where the file came from",
+        ]),
         ("1.6.18 (150)", [
             "> This is a community fork of Rivulet, not an official Rivulet release. Changes since 1.6.17 (149) are below.",
             "A title's page now shows its formats as the Apple TV app does: the Dolby Vision, Dolby Atmos, HDR10+, HDR10, HLG and DTS:X logos, and where the file came from (UHD Blu-ray, Blu-ray, REMUX, WEB-DL and more), IMAX and 3D, read from the file's name on your server",

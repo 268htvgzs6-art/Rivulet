@@ -1,6 +1,10 @@
-## About this fork (1.6.18)
+## About this fork (1.6.19)
 
 This is a community fork of [l984-451/Rivulet](https://github.com/l984-451/Rivulet), based on Rivulet 1.3.1 (129). It is not affiliated with or endorsed by Rivulet's author, and the upstream repository remains the official app. Each change is its own commit, so it can be offered upstream on its own.
+
+Changes in 1.6.19:
+
+- Episode page: the format badges are drawn the same way as on the title page (logos, filled 4K/HD, outlined source, IMAX, CC, SDH and AD); no 3D badge on either page (tvOS)
 
 Changes in 1.6.18:
 
