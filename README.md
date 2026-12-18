@@ -1,6 +1,10 @@
-## About this fork (1.6.15)
+## About this fork (1.6.16)
 
 This is a community fork of [l984-451/Rivulet](https://github.com/l984-451/Rivulet), based on Rivulet 1.3.1 (129). It is not affiliated with or endorsed by Rivulet's author, and the upstream repository remains the official app. Each change is its own commit, so it can be offered upstream on its own.
+
+Changes in 1.6.16:
+
+- Player: once the controls have hidden, the invisible scrubber hands focus back to the video, so Up and Down act from the video every time, by click or by touch-surface swipe (the first Down shows the bar, the next opens Info); before, the first swipe after the bar hid did nothing (tvOS)
 
 Changes in 1.6.15:
 

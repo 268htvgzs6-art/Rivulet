@@ -155,6 +155,10 @@ struct WhatsNewView: View {
     // MARK: - Changelog Data
 
     static let changelogs: [(version: String, features: [String])] = [
+        ("1.6.16 (148)", [
+            "> This is a community fork of Rivulet, not an official Rivulet release. Changes since 1.6.15 (147) are below.",
+            "In the player, Up and Down now work the same every time, also after the bar has gone away: the first Down shows the bar, the next opens Info, by click or by swipe",
+        ]),
         ("1.6.15 (147)", [
             "> This is a community fork of Rivulet, not an official Rivulet release. Changes since 1.6.14 (146) are below.",
             "A search result now opens its full page at once, like a library poster, instead of the preview card",
