@@ -1343,8 +1343,8 @@ final class PlexHomeViewController: UIViewController {
 
     /// Tap routing for search results: music has its own routing
     /// (artist/album → Music page, track → play now); everything else
-    /// opens the preview carousel over the tapped group — the same experience
-    /// as tapping a library grid tile.
+    /// grows straight into its full detail, the same experience as tapping a
+    /// library grid tile (see `presentPreviewOverlay`).
     private func handleSearchTap(section: HomeSectionData, indexPath: IndexPath) {
         let metas = searchGroupMetas[section.id] ?? []
         if indexPath.item < metas.count {
@@ -6800,10 +6800,14 @@ final class PlexHomeViewController: UIViewController {
         }
         // Skip Preview (#416, #593): the tapped tile alone grows into its expanded detail.
         // An episode keeps its hero and Play, with the show's seasons below. A tile on a library
-        // page (its grid or any of its rows) always opens this way; every other surface follows
-        // the setting.
-        let opensFromLibrary = if case .library = mode { true } else { false }
-        let skipPreview = opensFromLibrary || SettingsStore.bool("skipPreviewCarousel", default: false)
+        // page (its grid or any of its rows) and a search result always open this way: in search
+        // you picked that exact title, so there is no row to browse first. Every other surface
+        // follows the setting.
+        let alwaysOpensFull = switch mode {
+        case .library, .search: true
+        default: false
+        }
+        let skipPreview = alwaysOpensFull || SettingsStore.bool("skipPreviewCarousel", default: false)
         if skipPreview {
             guard items.indices.contains(selectedIndex) else { return }
             if items[selectedIndex].kind == .season { selectMediaItem(items[selectedIndex]); return }

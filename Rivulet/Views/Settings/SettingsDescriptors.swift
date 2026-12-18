@@ -177,7 +177,7 @@ enum SettingsDescriptorStore {
         ),
         "skipPreview": SettingDescriptor(
             icon: "rectangle.expand.vertical",
-            description: "Selecting a movie or show opens its full details at once, skipping the preview card. Off keeps the preview, where you can browse the row, except in a library."
+            description: "Selecting a movie or show opens its full details at once, skipping the preview card. Off keeps the preview, where you can browse the row, except in a library or in search results."
         ),
         "posterSpotlight": SettingDescriptor(
             icon: "photo",
