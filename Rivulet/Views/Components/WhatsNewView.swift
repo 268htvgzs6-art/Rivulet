@@ -155,6 +155,10 @@ struct WhatsNewView: View {
     // MARK: - Changelog Data
 
     static let changelogs: [(version: String, features: [String])] = [
+        ("1.7.0 (153)", [
+            "> This is a community fork of Rivulet, not an official Rivulet release. 1.7.0 collects every change since 1.6.5; they are listed under 1.6.6 to 1.6.20 below.",
+            "Same app as 1.6.20, released as 1.7.0",
+        ]),
         ("1.6.20 (152)", [
             "> This is a community fork of Rivulet, not an official Rivulet release. Changes since 1.6.19 (151) are below.",
             "Settings speak plainly: every setting's name and explanation was rewritten in short, simple words, so it is clear what each one changes",
