@@ -1,6 +1,10 @@
-## About this fork (1.6.14)
+## About this fork (1.6.15)
 
 This is a community fork of [l984-451/Rivulet](https://github.com/l984-451/Rivulet), based on Rivulet 1.3.1 (129). It is not affiliated with or endorsed by Rivulet's author, and the upstream repository remains the official app. Each change is its own commit, so it can be offered upstream on its own.
+
+Changes in 1.6.15:
+
+- Search: selecting a movie or show in the results opens its full detail page at once, the way a library poster does, instead of the half-open preview card; Home and other pages still follow Skip Preview (tvOS)
 
 Changes in 1.6.14:
 

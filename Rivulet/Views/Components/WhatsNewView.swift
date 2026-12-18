@@ -155,6 +155,10 @@ struct WhatsNewView: View {
     // MARK: - Changelog Data
 
     static let changelogs: [(version: String, features: [String])] = [
+        ("1.6.15 (147)", [
+            "> This is a community fork of Rivulet, not an official Rivulet release. Changes since 1.6.14 (146) are below.",
+            "A search result now opens its full page at once, like a library poster, instead of the preview card",
+        ]),
         ("1.6.14 (146)", [
             "> This is a community fork of Rivulet, not an official Rivulet release. Changes since 1.6.13 (145) are below.",
             "Subtitle Size makes subtitles larger or smaller, 50% to 200%, in Settings > Playback and in the player's Subtitles menu",
