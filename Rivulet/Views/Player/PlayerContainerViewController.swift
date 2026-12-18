@@ -28,6 +28,11 @@ class PlayerContainerViewController: UIViewController {
     /// The pill's two homes: bottom right over the video, or in the rail's tool row (#556).
     private var floatingPillConstraints: [NSLayoutConstraint] = []
     private var railPillConstraints: [NSLayoutConstraint] = []
+    /// A skip's glyph with the controls hidden, bottom right, instead of the bar (fork).
+    private var skipCorner: SkipCornerIndicatorView?
+    /// The chip's two places: in the corner, or just above the floating Skip pill.
+    private var skipCornerAlone: NSLayoutConstraint?
+    private var skipCornerAbovePill: NSLayoutConstraint?
     private var pausedDimView: UIView?
     private var chromeScrim = ChromeScrimView()
     private var captionOverlay: CaptionOverlayView?
@@ -364,6 +369,21 @@ class PlayerContainerViewController: UIViewController {
             view.insertSubview(pause, belowSubview: contentAnchor ?? railView)
             pauseScreen = pause
 
+            // The skip chip (fork): AVKit's corner spot, where the floating Skip pill
+            // sits, or just above the pill while it is there. Below the anchor, like
+            // the pause screen, so it never sits over a focus item; it takes no input.
+            let corner = SkipCornerIndicatorView()
+            corner.translatesAutoresizingMaskIntoConstraints = false
+            view.insertSubview(corner, belowSubview: contentAnchor ?? railView)
+            let cornerAlone = corner.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -56)
+            skipCornerAlone = cornerAlone
+            skipCornerAbovePill = corner.bottomAnchor.constraint(equalTo: pill.topAnchor, constant: -16)
+            NSLayoutConstraint.activate([
+                corner.trailingAnchor.constraint(equalTo: bar.trailingAnchor, constant: -11),
+                cornerAlone,
+            ])
+            skipCorner = corner
+
             rail = railView
             progressBar = bar
             scrubberProxy = proxy
@@ -631,18 +651,6 @@ class PlayerContainerViewController: UIViewController {
     /// then SwiftUI's responder chain also calls dismiss().
     private var blockNextDismiss = false
     private var blockDismissResetWorkItem: DispatchWorkItem?
-
-    /// The last bar on screen was a skip's bar alone, not the controls (set in applyChromeVisibility).
-    private var skipBarWasAlone = false
-
-    /// A skip's bar alone is on screen: up, or still fading out (what the bar's layer draws now).
-    /// Back then closes it and never leaves the player (fork).
-    private var skipBarOnScreen: Bool {
-        guard let vm = viewModel, !vm.showControls, !vm.isScrubbing else { return false }
-        guard let bar = progressBar else { return false }
-        if vm.showsSkipBar, bar.alpha > 0.5 { return true }
-        return skipBarWasAlone && (bar.layer.presentation()?.opacity ?? 0) > 0.05
-    }
 
     override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
         restartPaneIdleTimer()
@@ -1052,11 +1060,11 @@ class PlayerContainerViewController: UIViewController {
             return
         }
 
-        // A skip with the controls hidden shows the bar alone for 3.3 s: Back closes it, also while
-        // it fades out, and never leaves the player then. With nothing on screen Back leaves the
-        // video as before (fork).
-        if skipBarOnScreen {
-            vm.hideSkipBar()
+        // A skip with the controls hidden shows the corner chip for 1.5 s: Back takes it away, also
+        // while it fades out, and never leaves the player then. With nothing on screen Back leaves
+        // the video as before (fork).
+        if let corner = skipCorner, corner.isShowing, !vm.showControls, !vm.isScrubbing {
+            corner.dismiss(animated: true)
             blockDismissTemporarily()
             return
         }
@@ -1482,15 +1490,19 @@ class PlayerContainerViewController: UIViewController {
             .sink { [weak self] _ in self?.applyChromeVisibility() }
             .store(in: &cancellables)
 
-        // Every skip shows AVKit's glyph beside the time, on the full chrome or the bar alone.
+        // Every skip shows its glyph: AVKit's beside the time with the controls up, else
+        // the corner chip, and the bar stays down over the picture (fork).
         vm.$seekIndicator
             .compactMap { $0 }
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] indicator in self?.progressBar?.showSkipIndicator(indicator) }
-            .store(in: &cancellables)
-        vm.$showsSkipBar
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in self?.applyChromeVisibility() }
+            .sink { [weak self, weak vm] indicator in
+                guard let self, let vm else { return }
+                if self.chromeShows(vm) {
+                    self.progressBar?.showSkipIndicator(indicator)
+                } else {
+                    self.skipCorner?.show(indicator)
+                }
+            }
             .store(in: &cancellables)
         vm.$compatibilityNotice
             .removeDuplicates()
@@ -2427,6 +2439,12 @@ class PlayerContainerViewController: UIViewController {
         overlay.setLoading(vm.postVideoState != .showingEpisodeSummary)
     }
 
+    /// The bar is up: the controls or a scrub, over the bare picture. The Up Next
+    /// card sits over the video alone. A skip alone no longer brings it (fork).
+    private func chromeShows(_ vm: UniversalPlayerViewModel) -> Bool {
+        (vm.showControls || vm.isScrubbing) && vm.pausePresentation == .frame && vm.postVideoState == .hidden
+    }
+
     /// Single writer for every chrome alpha and focus gate, so no two sinks fight
     /// over one view. Runs on every clock tick; the change guards keep that free.
     private func applyChromeVisibility() {
@@ -2435,14 +2453,14 @@ class PlayerContainerViewController: UIViewController {
         let ambientChanged = ambient != lastAmbient
         lastAmbient = ambient
         let isLoading = vm.playbackState == .loading || vm.playbackState == .idle
-        // The Up Next card sits over the video alone.
-        let chromeVisible = (vm.showControls || vm.isScrubbing || vm.showsSkipBar)
-            && !ambient && vm.postVideoState == .hidden
-        // A skip with the controls hidden shows the bar alone, as AVKit does.
+        let chromeVisible = chromeShows(vm)
         let railVisible = chromeVisible && vm.showControls && !vm.isScrubbing
-        // Which bar was up last decides what Back does while it fades out (fork).
-        if chromeVisible { skipBarWasAlone = vm.showsSkipBar && !vm.showControls && !vm.isScrubbing }
         if !chromeVisible { progressBar?.clearSkipIndicator() }
+        // The skip chip is for the bare picture only: the bar, the pause screen,
+        // Up Next or an error take it away (fork).
+        if chromeVisible || ambient || vm.postVideoState != .hidden || vm.playbackState.isFailed {
+            skipCorner?.dismiss(animated: true)
+        }
 
         // Every appearance of the rail starts on the scrubber; focus memory
         // lasts one visit (an open panel still counts as in the rail).
@@ -2477,7 +2495,7 @@ class PlayerContainerViewController: UIViewController {
         // went away, or its marker began), then fades and the content takes
         // focus back (fork). Decided before the gates below, which read
         // `skipPillOwnsFocus`.
-        let pillAlone = vm.skipPillFloatsAlone && !isLoading && !vm.showsSkipBar
+        let pillAlone = vm.skipPillFloatsAlone && !isLoading
         let pillWindowBegan = pillAlone && !lastSkipPillAlone
         if pillAlone != lastSkipPillAlone {
             lastSkipPillAlone = pillAlone
@@ -2527,6 +2545,13 @@ class PlayerContainerViewController: UIViewController {
         let skipVisible = pillInRail
             || (skipAvailable && !chromeVisible && !vm.skipPillDismissed && !vm.skipPillWindowOver)
         let pillHomeChanged = pillInRail == (rail?.skipPillSlot.isHidden ?? !pillInRail)
+        // The skip chip steps up above the floating pill rather than cover it (fork).
+        let chipAbovePill = skipVisible && !pillInRail
+        if let abovePill = skipCornerAbovePill, let alone = skipCornerAlone, abovePill.isActive != chipAbovePill {
+            // Off before on, so the two never hold at once.
+            (chipAbovePill ? alone : abovePill).isActive = false
+            (chipAbovePill ? abovePill : alone).isActive = true
+        }
 
         // Whether the pill owns focus. Re-resolved after the alpha write below.
         let ownsFocus = vm.skipPillOwnsFocus

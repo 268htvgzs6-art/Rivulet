@@ -438,10 +438,11 @@ private final class UniversalPlaybackInputTarget: PlaybackInputTarget {
                 )
                 Task { await vm.commitScrub() }
                 onResetRemoteInput?()
+                vm.showControlsTemporarily()
             } else {
+                // Playing again takes the controls down (fork).
                 vm.resume()
             }
-            vm.showControlsTemporarily()
 
         case .pause:
             if vm.isScrubbing {
@@ -472,10 +473,11 @@ private final class UniversalPlaybackInputTarget: PlaybackInputTarget {
                 )
                 Task { await vm.commitScrub() }
                 onResetRemoteInput?()
+                vm.showControlsTemporarily()
             } else {
+                // A pause brings the controls up; playing again takes them down (fork).
                 vm.togglePlayPause()
             }
-            vm.showControlsTemporarily()
 
         case .seekRelative(let seconds):
             guard vm.postVideoState == .hidden else { return }

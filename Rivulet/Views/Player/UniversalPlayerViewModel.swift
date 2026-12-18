@@ -77,7 +77,8 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
     @Published var fillsScreen = false
 
     /// Starts hidden (fork): a video opens, or resumes mid-film, with nothing
-    /// over the picture. Any press brings the controls up as usual.
+    /// over the picture. Any press brings the controls up as usual, and playback
+    /// going again after a pause takes them down (`hideControlsForResume`).
     @Published var showControls = false {
         didSet {
             // Focus mode cannot outlive visible controls.
@@ -181,10 +182,9 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
     @Published var compatibilityNotice: PlaybackNotice?
 
     // MARK: - Seek Indicator State
-    /// Shows a brief indicator when user taps left/right to skip 10 seconds
+    /// Each skip's glyph: on the bar with the controls up, else in the small
+    /// corner chip, and the bar stays down (fork).
     @Published var seekIndicator: SeekIndicator?
-    /// A skip with the controls hidden shows AVKit's bar alone, for as long as its skip glyph.
-    @Published private(set) var showsSkipBar = false
 
     // MARK: - Chapter Thumbnails
     private var chapterThumbnails: [Int: Data] = [:]  // index → image data
@@ -4302,7 +4302,7 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
             reopenPlexTimeline(at: currentTime)
         }
         requestPlay()
-        showControlsTemporarily()
+        hideControlsForResume()
     }
 
     /// Pause playback (used by remote commands)
@@ -4684,25 +4684,16 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
         skipBackShowsSubtitles = false
     }
 
-    /// Publishes the skip for the bar's glyph; with the controls hidden the bar shows alone (AVKit, 3.3s).
+    /// Publishes the skip for its glyph. With the controls hidden the bar no longer
+    /// comes up alone, as AVKit's does: the container shows the corner chip (fork).
     private func showSeekIndicator(_ indicator: SeekIndicator) {
         seekIndicatorTimer?.invalidate()
-        if !showControls { showsSkipBar = true }
         seekIndicator = indicator
         seekIndicatorTimer = Timer.scheduledTimer(withTimeInterval: 3.3, repeats: false) { [weak self] _ in
             Task { @MainActor [weak self] in
                 self?.seekIndicator = nil
-                self?.showsSkipBar = false
             }
         }
-    }
-
-    /// Menu on the skip's bar alone: it goes at once instead of waiting out its 3.3 s (fork).
-    func hideSkipBar() {
-        seekIndicatorTimer?.invalidate()
-        seekIndicatorTimer = nil
-        seekIndicator = nil
-        showsSkipBar = false
     }
 
     // MARK: - Scrubbing
@@ -5527,6 +5518,21 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
         showControls = true
         startControlsHideTimer()
         hidePausedPoster()
+    }
+
+    /// Playback going again takes the controls away at once (fork), so the
+    /// picture comes back clear, as when a video opens; before, they sat over
+    /// it for 8 s. An open panel, pane or summary keeps them, as does a scrub.
+    func hideControlsForResume() {
+        guard showControls else { return }
+        guard !isRailPanelOpen, !isScrubbing else {
+            startControlsHideTimer()
+            return
+        }
+        controlsTimer?.invalidate()
+        withAnimation(.easeOut(duration: 0.3)) {
+            showControls = false
+        }
     }
 
     /// Enter transport-control focus mode. Called on every focus landing in the
