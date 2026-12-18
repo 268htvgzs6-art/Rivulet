@@ -774,7 +774,7 @@ class PlayerContainerViewController: UIViewController {
         // own press handling) already acted on this press.
         guard let focusedView = focused as? UIView else { return false }
         if focusedView === contentAnchor { return true }
-        // The scrubber keeps focus after the bar hides; Up/Down there act as from the content (fork).
+        // The scrubber can hold focus for a moment after the bar hides; Up/Down there act as from the content (fork).
         if focusedView === scrubberProxy, !vm.showControls, !vm.isScrubbing,
            type == .upArrow || type == .downArrow { return true }
         if focusedView === skipPill {
@@ -1424,12 +1424,13 @@ class PlayerContainerViewController: UIViewController {
             if vm.isScrubbing {
                 self?.inputCoordinator.handle(action: .scrubCommit, source: .irPress)
             } else if !vm.showControls {
-                // The proxy KEEPS focus after the rail auto-hides (see the
-                // `proxyHasFocus` term on its focus gate), so a Select with the
-                // chrome down arrives here rather than at the content layer's
-                // tap handler. That press means "bring the rail back", not
-                // "toggle playback" — reopen at whatever the current play state
-                // is and leave the transport alone.
+                // The proxy can still hold focus for a moment after the rail
+                // hides (it hands focus back to the content anchor on the next
+                // chrome pass, fork), so a Select with the chrome down may
+                // arrive here rather than at the content layer's tap handler.
+                // That press means "bring the rail back", not "toggle
+                // playback" — reopen at whatever the current play state is and
+                // leave the transport alone.
                 vm.showControlsTemporarily()
             } else if let forward = self?.edgeClickDirection() {
                 // A 1st-gen Siri Remote edge click skips here too, as it does from the content state.
@@ -2461,8 +2462,15 @@ class PlayerContainerViewController: UIViewController {
         let proxyHasFocus = scrubberProxy?.isFocused == true
         // AVKit's info pane takes the bar's place while it is open.
         let paneOpen = activeRailPanel.map { $0.isPane && $0.window != nil } ?? false
+        // Once the controls are down and no scrub runs, the hidden scrubber hands
+        // focus back to the content anchor (fork). Left on the invisible bar, the
+        // first Up or Down swipe after the bar hid did nothing, since the content's
+        // swipes live on the anchor; now Up and Down start from the video every
+        // time, by click or by swipe, and Down always shows the bar first.
+        let proxyHandsBack = proxyHasFocus && !railVisible && !vm.isScrubbing && !paneOpen
+            && !vm.playbackState.isFailed
         scrubberProxy?.isFocusEnabled = !paneOpen
-            && ((railVisible && !isLoading) || (proxyHasFocus && !isLoading && !ambient))
+            && ((railVisible && !isLoading) || (proxyHasFocus && vm.isScrubbing && !isLoading && !ambient))
 
         // The floating skip pill shows, holding focus, for a few seconds each
         // time it is left alone over the video (the controls or the seek bar
@@ -2499,6 +2507,7 @@ class PlayerContainerViewController: UIViewController {
         } else {
             anchorNeedsFocusUpdate = (contentAnchor?.isFocused == true && !anchorEnabled)
                 || contentAnchor?.isHidden == true
+                || proxyHandsBack
             contentAnchor?.isFocusEnabled = anchorEnabled
             contentAnchor?.isHidden = false
         }
