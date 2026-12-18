@@ -31,19 +31,19 @@ final class SettingsSectionHeaderTests: XCTestCase {
     func test_appearance_groupsLibraryRowsUnderLibraryHeader() {
         let titles = appearance.map(\.title)
         guard let library = titles.firstIndex(of: "Library"),
-              let details = titles.firstIndex(of: "Details") else {
-            return XCTFail("missing Library / Details captions in \(titles)")
+              let details = titles.firstIndex(of: "Movie & Show Pages") else {
+            return XCTFail("missing Library / Movie & Show Pages captions in \(titles)")
         }
-        // "Hero", not "Library Hero" — the caption already says Library.
+        // "Top Banner", not "Library Top Banner" — the caption already says Library.
         XCTAssertEqual(Array(titles[(library + 1)..<details]),
-                       ["Hero", "Recent Rows"])
+                       ["Top Banner", "Recently Added Row"])
     }
 
-    /// Two rows are now both titled "Hero" (under HOME and under LIBRARY). They
+    /// Two rows are now both titled "Top Banner" (under HOME and under LIBRARY). They
     /// must stay distinct underneath: same key on both would silently make one
     /// of them control the other's surface.
     func test_bothHeroRows_keepDistinctIdentities() {
-        let heroes = appearance.filter { $0.title == "Hero" }
+        let heroes = appearance.filter { $0.title == "Top Banner" }
         XCTAssertEqual(heroes.count, 2)
         XCTAssertEqual(Set(heroes.map(\.id)), ["homeHero", "libraryHero"])
         for hero in heroes {

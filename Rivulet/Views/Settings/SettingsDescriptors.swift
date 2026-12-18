@@ -51,6 +51,10 @@ enum SettingsDescriptorStore {
         if id.hasPrefix("hh_") { return descriptors["homeHero"] }
         if id.hasPrefix("dr_") { return descriptors["detailRating"] }
         if id.hasPrefix("alim_") { return descriptors["autoplayLimit"] }
+        if id.hasPrefix("ac_") { return descriptors["autoplayCountdown"] }
+        if id.hasPrefix("si_") { return descriptors["skipLength"] }
+        if id.hasPrefix("sbi_") { return descriptors["skipBackLength"] }
+        if id.hasPrefix("cfs_") { return descriptors["profanityStrength"] }
         if id.hasPrefix("plexServer_") { return descriptors["plexServerOption"] }
         if id.hasPrefix("lib_") { return descriptors["libraryRow"] }
         if id.hasPrefix("sb_#livetv") { return descriptors["sidebarLiveTVRow"] }
@@ -62,82 +66,90 @@ enum SettingsDescriptorStore {
         // MARK: Root Categories
         "cat_appearance": SettingDescriptor(
             icon: "paintbrush.fill",
-            description: "Customize how Rivulet looks: the sidebar, Top Shelf, hero banners, Home and library rows, and ratings."
+            description: "How Rivulet looks: the sidebar, Home, libraries, movie and show pages, and Live TV."
         ),
         "cat_playback": SettingDescriptor(
             icon: "play.fill",
-            description: "Quality, audio, subtitles, skipping and autoplay."
+            description: "How videos play: language, subtitles, quality, skip buttons and what plays next."
         ),
         "cat_liveTV": SettingDescriptor(
             icon: "tv.fill",
-            description: "Manage Live TV sources, layout preferences, multiview settings, and channel display options."
+            description: "Add Live TV sources, order your favorite channels and choose how Live TV looks."
         ),
         "cat_photos": SettingDescriptor(
             icon: "photo.on.rectangle",
-            description: "Choose how slideshows in your photo libraries play."
+            description: "How photo slideshows play."
         ),
         "photoSlideInterval": SettingDescriptor(
             icon: "timer",
-            description: "How long each photo stays on screen during a slideshow."
+            description: "How long each photo stays on screen in a slideshow."
         ),
         "photoSlideTransition": SettingDescriptor(
             icon: "sparkles.rectangle.stack",
-            description: "Dissolve fades from one photo to the next. Pan and Zoom also drifts slowly across each photo."
+            description: "How one photo changes to the next. Dissolve fades between them. Pan and Zoom also moves slowly across each photo."
         ),
         "photoSlidePlaysClips": SettingDescriptor(
             icon: "video",
-            description: "Plays each video clip in full when a slideshow reaches it, then carries on with the next photo. When off, slideshows skip them."
+            description: "On: videos in an album play in full during a slideshow. Off: the slideshow skips them."
         ),
         "cat_music": SettingDescriptor(
             icon: "music.note",
-            description: "Choose how music plays."
+            description: "How music plays."
         ),
         "musicLoudnessLeveling": SettingDescriptor(
             icon: "speaker.wave.2",
-            description: "Plays every track at the same loudness, using the levels your Plex or Jellyfin server measured. Jellyfin measures them once its music library's LUFS scan is on. Emby measures none."
+            description: "Plays every song at about the same volume. Works with Plex, and with Jellyfin once its music library is scanned for loudness (LUFS). Not Emby."
         ),
         "cat_servers": SettingDescriptor(
             icon: "server.rack",
-            description: "Manage your Plex, Jellyfin and Emby server connections and user profiles."
+            description: "Sign in to Plex, Jellyfin or Emby, and choose which servers Rivulet uses."
         ),
         "cat_about": SettingDescriptor(
             icon: "info.circle.fill",
-            description: "App version, changelog, and other information about Rivulet."
+            description: "Version, release notes, privacy switches and tools for reporting a problem."
         ),
 
         // MARK: Appearance
         "libraries": SettingDescriptor(
             icon: "sidebar.squares.left",
-            description: "Choose what appears in the sidebar and in what order. Home follows it: a library turned off here loses its Home rows."
+            description: "Choose what shows in the sidebar and in what order. A library you hide here also leaves Home."
         ),
         "resetSidebar": SettingDescriptor(
             icon: "arrow.counterclockwise",
-            description: "Put every sidebar row back in its original order and show the ones you hid. Home's rows follow the library order."
+            description: "Puts the sidebar back in its original order and shows everything you hid."
         ),
         "sidebarAppRow": SettingDescriptor(
             icon: "sidebar.squares.left",
-            description: "Select to show or hide this row in the sidebar. Hold Select to move it up or down."
+            description: "Select to show or hide this item in the sidebar. Hold Select to move it up or down."
         ),
         "sidebarLiveTVRow": SettingDescriptor(
             icon: "tv",
-            description: "Hold Select to move Live TV up or down. It leaves the sidebar when its sources are removed."
+            description: "Hold Select to move Live TV up or down. It leaves the sidebar only when all Live TV sources are removed."
         ),
         "libraryRow": SettingDescriptor(
             icon: "sidebar.squares.left",
             description: "Select to show or hide this library in the sidebar and on Home. Hold Select to move it up or down."
         ),
+        "addAllLibraries": SettingDescriptor(
+            icon: "plus.circle",
+            description: "Shows every library in the sidebar and on Home."
+        ),
+        "removeAllLibraries": SettingDescriptor(
+            icon: "minus.circle",
+            description: "Hides every library from the sidebar and Home. Select a library to bring it back."
+        ),
         "appIcon": SettingDescriptor(
             icon: "app.badge",
-            description: "Choose the Rivulet icon on the Apple TV Home Screen."
+            description: "Choose Rivulet's icon on the Apple TV Home Screen."
         ),
 
         "homeRows": SettingDescriptor(
             icon: "rectangle.grid.1x2",
-            description: "Choose what appears on Home and in what order."
+            description: "Choose which rows show on Home and in what order."
         ),
         "resetHomeRows": SettingDescriptor(
             icon: "arrow.counterclockwise",
-            description: "Put every Home row back in its original order and show the ones you hid. Favorites and playlists are turned off; pinned collections stay."
+            description: "Puts Home's rows back in their original order and shows hidden ones. Favorites and playlist rows turn off; pinned collections stay."
         ),
         "homeRowItem": SettingDescriptor(
             icon: "rectangle.grid.1x2",
@@ -145,124 +157,128 @@ enum SettingsDescriptorStore {
         ),
         "pinnedCollection": SettingDescriptor(
             icon: "pin",
-            description: "A collection you pinned from its tile menu. Hold Select to reorder, or Select to unpin it."
+            description: "A collection you pinned. Hold Select to move it, or Select to unpin it."
         ),
         "homePlaylist": SettingDescriptor(
             icon: "music.note.list",
-            description: "Select to show or hide this playlist on Home. Once it is shown, hold Select to move it up or down."
+            description: "Select to show or hide this playlist as a row on Home. Once shown, hold Select to move it."
         ),
         "homeFavoriteMovies": SettingDescriptor(
             icon: "star",
-            description: "Select to show or hide your favorite movies on Home. Once they are shown, hold Select to move them up or down."
+            description: "Select to show or hide a row of your favorite movies on Home. Once shown, hold Select to move it."
         ),
         "homeFavoriteShows": SettingDescriptor(
             icon: "star",
-            description: "Select to show or hide your favorite TV shows on Home. Once they are shown, hold Select to move them up or down."
+            description: "Select to show or hide a row of your favorite TV shows on Home. Once shown, hold Select to move it."
         ),
         "homeFavoriteChannels": SettingDescriptor(
             icon: "star",
-            description: "Select to show or hide your favorite Live TV channels on Home. Once they are shown, hold Select to move them up or down."
+            description: "Select to show or hide a row of your favorite Live TV channels on Home. Once shown, hold Select to move it."
         ),
         "resetHomeHero": SettingDescriptor(
             icon: "arrow.counterclockwise",
-            description: "Put the hero back to Trending only, with no playlists."
+            description: "Sets the top banner back to Trending only, with no playlists."
         ),
         "homeHero": SettingDescriptor(
             icon: "sparkles.rectangle.stack",
-            description: "Choose what the hero shows. Pick more than one to mix them. Turn all off to hide the hero."
+            description: "The large banner at the top of Home. Choose what it shows. Pick several to mix them, or turn all off to hide it."
         ),
         "topShelfStyle": SettingDescriptor(
             icon: "tv",
-            description: "The top row of the Apple TV Home Screen. Posters shows a row of posters. Full Screen fills it with artwork from what you are watching."
+            description: "What the Apple TV Home Screen shows above Rivulet when its icon is in the top row: a row of posters, or full-screen artwork."
         ),
         "skipPreview": SettingDescriptor(
             icon: "rectangle.expand.vertical",
-            description: "Selecting a movie or show opens its full details at once, skipping the preview card. Off keeps the preview, where you can browse the row, except in a library or in search results."
+            description: "On: picking a movie or show on Home opens its full page at once. Off: a preview card opens first. Libraries and Search always open the full page."
         ),
         "posterSpotlight": SettingDescriptor(
             icon: "photo",
-            description: "Rest on a poster and the rest of the page fades away to show that title's wide picture. Choose how long to wait, or turn it off."
+            description: "Rest on a poster this long and the page fades away to show that title's big background picture. Off turns it off."
         ),
         "detailRating": SettingDescriptor(
             icon: "star.leadinghalf.filled",
-            description: "Choose the one rating shown at the top of a movie or show's details. If a title doesn't have the rating you choose, Rotten Tomatoes is shown instead."
+            description: "The score shown on a movie or show's page, like IMDb. A title without that score shows none, or your Jellyfin or Emby server's own rating."
         ),
         "seasonStyle": SettingDescriptor(
             icon: "rectangle.grid.3x1",
-            description: "How a show with more than one season lists them. Posters shows each season as a poster; choose one to see its episodes. Episode Row shows every episode in one row with the seasons above it."
+            description: "How a show's seasons are laid out. Posters: one poster per season; pick one to see its episodes. Episode Row: every episode in one row."
         ),
         "themeMusic": SettingDescriptor(
             icon: "music.note",
-            description: "Plays a TV show's theme tune quietly while you look at the show, its seasons and episodes. It stops when you leave or start playing."
+            description: "Plays a TV show's theme song softly while you browse its pages. It stops when you leave or start watching."
         ),
         "themeMusicVolume": SettingDescriptor(
             icon: "speaker.wave.2",
-            description: "How loud the theme tune plays, on top of your TV's own volume."
+            description: "How loud the theme song plays, as a share of your TV's volume."
         ),
         "animeScores": SettingDescriptor(
             icon: "star.circle",
-            description: "Shows the MyAnimeList score beside the rating on an anime's pages. The scores are stored inside the app, so nothing is looked up online."
+            description: "Shows the MyAnimeList score next to the rating on an anime's page. The scores are built into the app, so nothing is looked up online."
         ),
         "libraryHero": SettingDescriptor(
             icon: "rectangle.stack",
-            description: "Shows a banner of featured titles at the top of each library."
+            description: "Shows a large banner of featured titles at the top of each library."
         ),
         "recentRows": SettingDescriptor(
             icon: "clock.arrow.trianglehead.counterclockwise.rotate.90",
-            description: "Shows a Recently Added row in each library."
+            description: "Shows a row of recently added titles in each library."
         ),
         "personalizedRecs": SettingDescriptor(
             icon: "person.3",
-            description: "Recommends unwatched titles based on your watch history and TMDB data."
+            description: "Adds a row to Home with unwatched movies and shows from your Plex libraries, picked to match what you watch."
+        ),
+        "easterEggs": SettingDescriptor(
+            icon: "sparkles",
+            description: "Small seasonal extras on Home: bats on Halloween, and a Year in Review of what you watched from December to mid-January."
         ),
         // MARK: Playback
         "autoSkipIntro": SettingDescriptor(
             icon: "play.circle",
-            description: "What happens when an intro starts. Manual shows Skip Intro, Automatic skips it after a short countdown, and Off never shows the button."
+            description: "What happens when a show's intro starts. Button: shows Skip Intro for you to press. Auto-Skip: skips it after a short countdown. Off: nothing."
         ),
         "autoSkipAds": SettingDescriptor(
             icon: "forward.frame",
-            description: "What happens when an ad break starts. Manual shows Skip Ad, Automatic skips it after a short countdown, and Off never shows the button."
+            description: "What happens when an ad break starts. Button: shows Skip Ad for you to press. Auto-Skip: skips it after a short countdown. Off: nothing."
         ),
         "autoSkipRecap": SettingDescriptor(
             icon: "backward.end.circle",
-            description: "What happens when a recap starts. Manual shows Skip Recap, Automatic skips it, and Off never shows the button. Markers come from the community database below."
+            description: "What happens when a \"previously on\" recap starts. Button: shows Skip Recap. Auto-Skip: skips it. Off: nothing. On Plex, needs Find Skip Times Online."
         ),
         "useIntroDB": SettingDescriptor(
             icon: "magnifyingglass",
-            description: "Fills in missing intro, recap and credits markers from introdb.app."
+            description: "When your server doesn't know where an episode's intro, recap or credits are, looks them up at introdb.app. That site sees which episode you play."
         ),
         "promptResumeOrRestart": SettingDescriptor(
             icon: "questionmark.circle",
-            description: "Before playing something you have started, asks whether to resume or start from the beginning, like the Apple TV app."
+            description: "When you pick something from Continue Watching, asks whether to resume or start over. Needs Instant Resume on."
         ),
         "pauseScreen": SettingDescriptor(
             icon: "pause.rectangle",
-            description: "While paused, dims the picture and shows the title's details, then its artwork."
+            description: "While paused, dims the video and shows the title's details, then its artwork."
         ),
         "instantResume": SettingDescriptor(
             icon: "play.rectangle.on.rectangle",
-            description: "Selecting a Continue Watching tile resumes it at once. Off opens the preview instead and turns off the Resume or Restart Prompt."
+            description: "On: picking something in Continue Watching plays it at once from where you stopped. Off: its preview card opens first."
         ),
         "homeStreamingQuality": SettingDescriptor(
             icon: "house.fill",
-            description: "Quality on your home network. Original plays the file untouched."
+            description: "Video quality when your server is on your home network. Original plays the file as is, at full quality."
         ),
         "awayStreamingQuality": SettingDescriptor(
             icon: "antenna.radiowaves.left.and.right",
-            description: "Quality away from home. Auto converts only when your connection needs it."
+            description: "Video quality when your server is reached over the internet. Auto lowers quality only if your connection is too slow."
         ),
         "streamingQualityOption": SettingDescriptor(
             icon: "dial.medium",
-            description: "Original plays the file as is. Auto converts only when needed. A fixed rate converts anything above it, without HDR or Atmos."
+            description: "Original: the file as is, best quality. Auto: lowers quality only when needed. A number: converts anything above it, which drops HDR and Dolby Atmos."
         ),
         "audioLanguage": SettingDescriptor(
             icon: "waveform",
-            description: "The audio track to play when a title has several. Original keeps the file's main track. Picking a track in the player also changes this."
+            description: "The audio language to play when a title has several. Original: the title's own. Plex Account: your Plex setting. Changing audio in the player updates this."
         ),
         "subtitleMode": SettingDescriptor(
             icon: "captions.bubble",
-            description: "Foreign Audio shows subtitles only when a title isn't in your language. Always shows them on everything."
+            description: "When subtitles show. Foreign Language Only: when the audio isn't English or your subtitle language. Always: on everything. Off: never."
         ),
         "subtitleLanguage": SettingDescriptor(
             icon: "globe",
@@ -270,153 +286,153 @@ enum SettingsDescriptorStore {
         ),
         "subtitleSDH": SettingDescriptor(
             icon: "ear",
-            description: "Subtitles that also describe sounds and name who is speaking."
+            description: "Prefers subtitles made for deaf viewers (SDH), which also describe sounds and say who is speaking."
         ),
         "subtitleFont": SettingDescriptor(
             icon: "textformat",
-            description: "The typeface for plain subtitles, also in the player's Subtitles menu. Fonts marked Download are fetched from Apple when chosen. Styled ASS subtitles keep their own."
+            description: "The font for plain subtitles. Fonts marked Download are fetched from Apple when picked. Styled subtitles (ASS) keep their own font."
         ),
         "subtitleSize": SettingDescriptor(
             icon: "textformat.size",
-            description: "Makes subtitles larger or smaller than the caption style in Apple TV Settings, which stays the starting point at 100%. Also in the player's Subtitles menu. Works on styled (ASS) and picture (PGS) subtitles too."
+            description: "Makes subtitles bigger or smaller. 100% is the size set in Apple TV Settings > Accessibility > Subtitles. Works on every subtitle type."
         ),
         "subtitleBrightness": SettingDescriptor(
             icon: "sun.min",
-            description: "Dims subtitles without making them see-through, for when white text is too bright. Works on styled (ASS) and picture (PGS) subtitles too. The caption box is unchanged."
+            description: "Dims subtitles when white text is too bright. 100% is full brightness. Works on every subtitle type."
         ),
         "generatedSubtitles": SettingDescriptor(
             icon: "captions.bubble",
-            description: "English only for now. With Subtitles set to Always, a title with no subtitles in your language gets them written from its dialogue. Downloads 230 MB."
+            description: "Writes English subtitles from a title's dialogue when it has none in your language. Needs Show Subtitles set to Always. Downloads 230 MB once."
         ),
         "heightSpeakers": SettingDescriptor(
             icon: "hifispeaker.2",
-            description: "Keeps the height channels of object-based soundtracks, lossless over HDMI. Off plays 7.1 without them. Some soundtracks need 7.1.4 or 9.1.6."
+            description: "Pick your speaker layout if you have height (ceiling) speakers, so Dolby Atmos and DTS:X play their overhead sound. Off plays 7.1 without height."
         ),
         "upscaleLowResolution": SettingDescriptor(
             icon: "sparkles.tv",
-            description: "Sharpens SD and 720p video with Apple's machine learning upscaler. Uses more power, and stops if the Apple TV can't keep up. HDR, Dolby Vision and Live TV are not changed."
+            description: "Makes SD and 720p video look sharper with Apple's upscaler. Uses more power. HDR, Dolby Vision and Live TV are not changed."
         ),
         "stereoWithSubwoofer": SettingDescriptor(
             icon: "hifispeaker.2",
-            description: "Plays surround soundtracks as stereo with the subwoofer channel mixed into left and right, for 2.1 speakers on a stereo connection."
+            description: "For two speakers plus a subwoofer (2.1): plays surround sound as stereo, with the bass channel mixed into left and right."
         ),
         "dolbyVision": SettingDescriptor(
             icon: "4k.tv",
-            description: "FEL Curves adds the enhancement layer's brightness to Profile 7, Standard plays it as Profile 8.1, and HDR10 plays its HDR10 base layer."
+            description: "Only for Dolby Vision films copied from UHD Blu-ray (Profile 7). Best to worst: Dual Layer, FEL Curves, Standard. HDR10 plays without Dolby Vision."
         ),
         "dolbyVisionDualLayer": SettingDescriptor(
             icon: "4k.tv",
-            description: "Composes both layers of Dolby Vision Profile 7 FEL on a Dolby Vision TV. Plays without AirPlay or Picture in Picture, and E-AC3 Atmos loses its objects. Off folds the enhancement layer into 8.1."
+            description: "The most accurate picture: plays both layers. No AirPlay or Picture in Picture, and Atmos in Dolby Digital Plus plays without height."
         ),
         "autoplayCountdown": SettingDescriptor(
             icon: "forward.end.alt",
-            description: "How long to wait before automatically playing the next episode. Set to Off to disable autoplay."
+            description: "How long to wait before the next episode plays by itself. Off: the next episode never starts on its own."
         ),
         "autoplayLimit": SettingDescriptor(
             icon: "moon.zzz",
-            description: "How many more episodes play on their own after the one you picked."
+            description: "How many more episodes can play by themselves after the one you chose, so a show doesn't run all night. Off: no limit."
         ),
         "skipLength": SettingDescriptor(
             icon: "forward.fill",
-            description: "How far a single Right press skips ahead during playback."
+            description: "How far one press of Right on the remote jumps ahead while watching."
         ),
         "skipBackLength": SettingDescriptor(
             icon: "backward.fill",
-            description: "How far a single Left press skips back during playback."
+            description: "How far one press of Left on the remote jumps back while watching."
         ),
         "cinemaTrailers": SettingDescriptor(
             icon: "film.stack",
-            description: "On Plex, plays trailers and your server's pre-roll video before a movie you start from the beginning. Your server's Cinema Trailers settings choose what plays."
+            description: "Plays this many trailers and your Plex server's pre-roll video before a movie you start from the beginning. Plex chooses which ones."
         ),
         "atTheCredits": SettingDescriptor(
             icon: "rectangle.stack",
-            description: "When the credits start, Up Next opens the next episode card, Skip Button shows only Skip Credits, and Off waits for the end. Countdown decides whether the next episode autoplays."
+            description: "What happens when the credits start. Up Next: shows the next episode card. Skip Button: shows only Skip Credits. Off: nothing until the end."
         ),
 
         // MARK: Live TV
         "combineSources": SettingDescriptor(
             icon: "square.stack.3d.down.right",
-            description: "Shows all Live TV sources together under one sidebar entry."
+            description: "Shows channels from all your Live TV sources together under one Live TV item in the sidebar."
         ),
         "defaultLayout": SettingDescriptor(
             icon: "tv",
-            description: "The Guide lists every channel against the time. What's On shows rows of what is on now, with multiview, like the Apple TV app."
+            description: "What Live TV shows first. Guide: a grid of channels by time. What's On: rows of what is on now, with multiview."
         ),
         "liveTVFavorites": SettingDescriptor(
             icon: "star.fill",
-            description: "Set the order of your favorite channels. To add one, hold Select on a channel in What's On or the guide."
+            description: "Put your favorite channels in order. To add one, hold Select on a channel in What's On or the Guide."
         ),
         "liveTVFavoriteRow": SettingDescriptor(
             icon: "star.fill",
-            description: "Hold Select to move this channel, then Select to drop it. Select on its own removes it. Favorites you set in Plex come after these, in Plex's order."
+            description: "Hold Select to move this channel, then Select to drop it. Select alone removes it. Favorites from Plex come after these."
         ),
         "noLiveTVFavorites": SettingDescriptor(
             icon: "star",
-            description: "Hold Select on a channel in What's On or the guide and choose Add to Favorites. Favorites from every source share one list."
+            description: "Hold Select on a channel in What's On or the Guide and choose Add to Favorites."
         ),
         "liveTVSuggestions": SettingDescriptor(
             icon: "sparkles",
-            description: "Adds a For You row to What's On, with channels picked from what you watch. It learns on this Apple TV only."
+            description: "Adds a For You row to What's On with channels picked from what you watch. It learns on this Apple TV only."
         ),
         "keepPlayingInGuide": SettingDescriptor(
             icon: "pip",
-            description: "When you go back from a live channel, it keeps playing with its sound in the corner of the Guide or What's On. Select it again to return to full screen."
+            description: "When you back out of a channel, it keeps playing in a corner of the Guide or What's On. Select it to go back to full screen."
         ),
         "confirmExitMultiview": SettingDescriptor(
             icon: "rectangle.split.2x2",
-            description: "Asks before closing multiview, so one press can't end every stream."
+            description: "Asks before closing multiview (several channels on screen at once), so one press can't stop them all."
         ),
 
         // MARK: Storage
         "cache": SettingDescriptor(
             icon: "internaldrive",
-            description: "See how much Rivulet has cached, and clear it."
+            description: "Reload your libraries, or clear the pictures and info Rivulet saves to load faster."
         ),
         "iCloudSync": SettingDescriptor(
             icon: "icloud",
-            description: "Keeps your settings, servers and Live TV sources the same on every Apple TV, iPhone, iPad and Mac on your Apple Account. Sign-ins are encrypted in iCloud. Watch progress stays with your servers."
+            description: "Keeps your settings, servers and Live TV sources the same on every Apple device using your Apple Account. Watch progress stays on your servers."
         ),
         "forceRefresh": SettingDescriptor(
             icon: "arrow.clockwise",
-            description: "Reloads your libraries from all your servers. Cached images are kept."
+            description: "Forgets saved library info and loads everything again from your servers. Saved pictures are kept."
         ),
         "clearAllCache": SettingDescriptor(
             icon: "trash",
-            description: "Removes all cached images and metadata. They download again as needed."
+            description: "Deletes all saved pictures and library info. They download again as you browse."
         ),
 
         // MARK: Servers
         "plexServer": SettingDescriptor(
             icon: "server.rack",
-            description: "Every Plex server on your account. Select one to see its details."
+            description: "Sign in to Plex and choose which of your Plex servers to use."
         ),
         "plexServerOption": SettingDescriptor(
             icon: "server.rack",
-            description: "See this server's details. A server shared with you shows who owns it."
+            description: "See this server's details and turn it on or off. A server shared with you shows its owner."
         ),
         "plexServerEnabled": SettingDescriptor(
             icon: "power",
-            description: "Turn off to remove this server from Rivulet: its libraries, Home rows, Continue Watching and Live TV. Your account stays signed in."
+            description: "Off: removes this server's libraries, Home rows, Continue Watching and Live TV from Rivulet. You stay signed in."
         ),
         "plexServerLiveTV": SettingDescriptor(
             icon: "tv.and.mediabox",
-            description: "Off hides this server's channels from Live TV. Its libraries stay."
+            description: "Off: hides this server's channels from Live TV. Its libraries stay."
         ),
         "jellyfinLiveTV": SettingDescriptor(
             icon: "tv.and.mediabox",
-            description: "Off hides this server's channels from Live TV. Its libraries stay."
+            description: "Off: hides this server's channels from Live TV. Its libraries stay."
         ),
         "embyLiveTV": SettingDescriptor(
             icon: "tv.and.mediabox",
-            description: "Off hides this server's channels from Live TV. Its libraries stay."
+            description: "Off: hides this server's channels from Live TV. Its libraries stay."
         ),
         "src_showInLiveTV": SettingDescriptor(
             icon: "tv.and.mediabox",
-            description: "Off hides this server's channels from Live TV. Its libraries stay."
+            description: "Off: hides this server's channels from Live TV. Its libraries stay."
         ),
         "plexServerRefresh": SettingDescriptor(
             icon: "arrow.clockwise",
-            description: "Ask Plex for this server's latest status."
+            description: "Checks this server's latest status with Plex."
         ),
         "plexServersLoading": SettingDescriptor(
             icon: "server.rack",
@@ -424,15 +440,23 @@ enum SettingsDescriptorStore {
         ),
         "plexServersRetry": SettingDescriptor(
             icon: "arrow.clockwise",
-            description: "Plex didn't return your servers. Check your network, then select to try again."
+            description: "Plex didn't send your servers. Check your internet connection, then select to try again."
         ),
         "signOut": SettingDescriptor(
             icon: "rectangle.portrait.and.arrow.right",
-            description: "Sign out of your Plex account. Every Plex server on it leaves Rivulet until you sign in again."
+            description: "Signs out of your Plex account. All its servers leave Rivulet until you sign in again."
         ),
         "jellyfinServer": SettingDescriptor(
             icon: "server.rack",
             description: "Sign in to your Jellyfin server."
+        ),
+        "jellyfinServerInfo": SettingDescriptor(
+            icon: "server.rack",
+            description: "The Jellyfin server you're signed in to."
+        ),
+        "jellyfinUserInfo": SettingDescriptor(
+            icon: "person",
+            description: "The Jellyfin user you're signed in as."
         ),
         "jellyfinURL": SettingDescriptor(
             icon: "globe",
@@ -444,23 +468,23 @@ enum SettingsDescriptorStore {
         ),
         "jellyfinPassword": SettingDescriptor(
             icon: "key",
-            description: "Used once, to sign in. Rivulet keeps the access token Jellyfin returns, not the password."
+            description: "Used once to sign in. Rivulet keeps a sign-in key from Jellyfin, not your password."
         ),
         "jellyfinSignIn": SettingDescriptor(
             icon: "link",
-            description: "Check the server and sign in."
+            description: "Checks the server and signs in."
         ),
         "jellyfinQuickConnect": SettingDescriptor(
             icon: "qrcode",
-            description: "Sign in without typing a password: Rivulet shows a code to approve from a device already signed in to Jellyfin. Quick Connect has to be on in the server's dashboard."
+            description: "Sign in without typing a password: approve a code on a device already signed in to Jellyfin. Quick Connect must be on in the server's settings."
         ),
         "jellyfinRefresh": SettingDescriptor(
             icon: "arrow.clockwise",
-            description: "Reload this server's libraries and Home rows now."
+            description: "Reloads this server's libraries and Home rows now."
         ),
         "jellyfinSignOut": SettingDescriptor(
             icon: "rectangle.portrait.and.arrow.right",
-            description: "Sign out of this Jellyfin server and remove its saved credentials."
+            description: "Signs out of this Jellyfin server and forgets its sign-in."
         ),
         "embyServer": SettingDescriptor(
             icon: "server.rack",
@@ -468,11 +492,11 @@ enum SettingsDescriptorStore {
         ),
         "embyServerInfo": SettingDescriptor(
             icon: "server.rack",
-            description: "The \(embyName) server you are signed in to."
+            description: "The \(embyName) server you're signed in to."
         ),
         "embyUserInfo": SettingDescriptor(
             icon: "person",
-            description: "The \(embyName) user you are signed in as."
+            description: "The \(embyName) user you're signed in as."
         ),
         "embyURL": SettingDescriptor(
             icon: "globe",
@@ -484,35 +508,35 @@ enum SettingsDescriptorStore {
         ),
         "embyPassword": SettingDescriptor(
             icon: "key",
-            description: "Used once, to sign in. Rivulet keeps the access token \(embyName) returns, not the password. Leave it empty if your user has none."
+            description: "Used once to sign in. Rivulet keeps a sign-in key from \(embyName), not your password. Leave it empty if you have none."
         ),
         "embySignIn": SettingDescriptor(
             icon: "link",
-            description: "Check the server and sign in."
+            description: "Checks the server and signs in."
         ),
         "embyRefresh": SettingDescriptor(
             icon: "arrow.clockwise",
-            description: "Reload this server's libraries and Home rows now."
+            description: "Reloads this server's libraries and Home rows now."
         ),
         "embySignOut": SettingDescriptor(
             icon: "rectangle.portrait.and.arrow.right",
-            description: "Sign out of this \(embyName) server and remove its saved credentials."
+            description: "Signs out of this \(embyName) server and forgets its sign-in."
         ),
         "connectPlex": SettingDescriptor(
             icon: "link",
-            description: "Sign in to Plex to browse and play your libraries."
+            description: "Sign in to Plex to watch your libraries."
         ),
         "profilePickerOnLaunch": SettingDescriptor(
             icon: "person.2.circle",
-            description: "Shows the profile picker each time Rivulet opens, and when you come back after more than 30 seconds away: on the Home Screen, in another app or on the screensaver."
+            description: "Asks who's watching (your Plex profiles) when Rivulet opens, and when you return after more than 30 seconds away."
         ),
         "liveTVSources": SettingDescriptor(
             icon: "tv.and.mediabox",
-            description: "Add your own Live TV sources: your Plex server's Live TV or an IPTV playlist from your provider. Rivulet provides no channels of its own."
+            description: "Add or remove where your channels come from: your Plex server's tuner, an IPTV provider, or your own server. Rivulet has no channels of its own."
         ),
         "plexLiveTVSource": SettingDescriptor(
             icon: "play.rectangle.fill",
-            description: "Your Plex server's tuners. Select to see details or remove it."
+            description: "Your Plex server's TV tuner. Select to see details or remove it."
         ),
         "dispatcharrSource": SettingDescriptor(
             icon: "antenna.radiowaves.left.and.right",
@@ -524,23 +548,23 @@ enum SettingsDescriptorStore {
         ),
         "addLiveTVSource": SettingDescriptor(
             icon: "plus.circle.fill",
-            description: "Connect a Live TV source you already have access to: your Plex server's tuners, a login or playlist from an IPTV provider, or a server you run yourself."
+            description: "Connect channels you already have: your Plex server's tuner, an IPTV provider's login or playlist, or a TV server you run."
         ),
         "refreshChannels": SettingDescriptor(
             icon: "arrow.clockwise",
-            description: "Reloads this source's channels and guide."
+            description: "Reloads this source's channels and TV guide."
         ),
         "removeSource": SettingDescriptor(
             icon: "trash",
-            description: "Remove this Live TV source and all its channels."
+            description: "Removes this source and all its channels from Live TV."
         ),
         "addXtream": SettingDescriptor(
             icon: "person.badge.key",
-            description: "Sign in with the server, username and password from your IPTV provider (an Xtream Codes login). Rivulet loads the channels and guide."
+            description: "Sign in with the server, username and password your IPTV provider gave you (an Xtream Codes login)."
         ),
         "xtreamServerField": SettingDescriptor(
             icon: "globe",
-            description: "Your provider's server address with its port, like http://provider.example:8080. A single link with your login in it works too."
+            description: "Your provider's server address with its port, like http://provider.example:8080. A single link with your login in it also works."
         ),
         "xtreamUsernameField": SettingDescriptor(
             icon: "person",
@@ -548,47 +572,47 @@ enum SettingsDescriptorStore {
         ),
         "xtreamPasswordField": SettingDescriptor(
             icon: "key",
-            description: "The password your provider gave you. Rivulet keeps it in the Keychain."
+            description: "The password your provider gave you. Rivulet stores it securely in the Keychain."
         ),
         "addDispatcharr": SettingDescriptor(
             icon: "antenna.radiowaves.left.and.right",
-            description: "Your Dispatcharr server. Rivulet loads its channels and guide, and records through it if you sign in."
+            description: "Your Dispatcharr server. Rivulet loads its channels and guide, and can record through it if you sign in."
         ),
         "addTvheadend": SettingDescriptor(
             icon: "tv",
-            description: "Your Tvheadend server. Rivulet loads its channels and guide, and records through it if you sign in."
+            description: "Your Tvheadend server. Rivulet loads its channels and guide, and can record through it if you sign in."
         ),
         "addThreadfin": SettingDescriptor(
             icon: "server.rack",
-            description: "Your Threadfin server. Rivulet loads its playlist and guide from the address."
+            description: "Your Threadfin server. Rivulet loads its channels and guide from its address."
         ),
         "tvhServerField": SettingDescriptor(
             icon: "globe",
-            description: "Your Tvheadend server's address on your network, with its port. Tvheadend uses 9981 unless you changed it."
+            description: "Your Tvheadend server's address with its port. Tvheadend uses 9981 unless you changed it."
         ),
         "tvhUsernameField": SettingDescriptor(
             icon: "person",
-            description: "A Tvheadend user. Needed if your server asks for a login, and to record. Leave it empty to watch without one."
+            description: "A Tvheadend user. Needed if your server asks for a login, or to record. Leave it empty to just watch."
         ),
         "tvhPasswordField": SettingDescriptor(
             icon: "key",
-            description: "That user's password. Rivulet keeps it in the Keychain."
+            description: "That user's password. Rivulet stores it securely in the Keychain."
         ),
         "threadfinServerField": SettingDescriptor(
             icon: "globe",
-            description: "Your Threadfin server's address on your network, with its port. Threadfin uses 34400 unless you changed it."
+            description: "Your Threadfin server's address with its port. Threadfin uses 34400 unless you changed it."
         ),
         "addPlaylistURL": SettingDescriptor(
             icon: "list.bullet.rectangle",
-            description: "An M3U playlist link from an IPTV provider you subscribe to, with an optional guide link. Rivulet supplies no channels of its own."
+            description: "A playlist link (M3U) from your IPTV provider, plus an optional TV guide link. Rivulet has no channels of its own."
         ),
         "serverURL": SettingDescriptor(
             icon: "globe",
-            description: "Your Dispatcharr server's address on your network, with its port. Dispatcharr uses 9191 unless you changed it."
+            description: "Your Dispatcharr server's address with its port. Dispatcharr uses 9191 unless you changed it."
         ),
         "displayNameField": SettingDescriptor(
             icon: "textformat",
-            description: "What this source is called in Live TV. Optional."
+            description: "Optional. The name this source shows in Live TV."
         ),
         "usernameField": SettingDescriptor(
             icon: "person",
@@ -596,11 +620,11 @@ enum SettingsDescriptorStore {
         ),
         "passwordField": SettingDescriptor(
             icon: "key",
-            description: "Used once, to fetch your Dispatcharr API key. Rivulet keeps the key, not the password."
+            description: "Used once to get your Dispatcharr API key. Rivulet keeps the key, not the password."
         ),
         "channelProfileField": SettingDescriptor(
             icon: "line.3.horizontal.decrease.circle",
-            description: "Dispatcharr only. A channel profile name, to load just those channels. Leave it empty for every channel."
+            description: "Dispatcharr only. A channel profile name, to load just those channels. Leave it empty for all channels."
         ),
         "m3uURLField": SettingDescriptor(
             icon: "list.bullet.rectangle",
@@ -608,82 +632,86 @@ enum SettingsDescriptorStore {
         ),
         "epgURLField": SettingDescriptor(
             icon: "calendar",
-            description: "Optional. An XMLTV guide link from the same provider, so channels show what is on. Leave it empty if the playlist names its own guide."
+            description: "Optional. A TV guide link (XMLTV) from the same provider, so channels show what's on. Leave it empty if the playlist includes one."
         ),
         "addSourceConfirm": SettingDescriptor(
             icon: "plus.circle.fill",
-            description: "Checks the connection and adds the source if it works. If it does not, Rivulet tells you why."
+            description: "Checks the connection and adds the source. If it fails, Rivulet tells you why."
         ),
 
         // MARK: About
         "changelog": SettingDescriptor(
             icon: "list.bullet.rectangle",
-            description: "Release notes for every version of Rivulet."
+            description: "What changed in each version of Rivulet."
         ),
         "licensesLegal": SettingDescriptor(
             icon: "doc.text.fill",
-            description: "Rivulet's license and the open-source software it uses, including FFmpeg (LGPL), libdovi, and Sentry."
+            description: "Rivulet's license and the open-source software it uses, such as FFmpeg (LGPL), libdovi and Sentry."
         ),
         "inputDiagnostics": SettingDescriptor(
             icon: "dot.radiowaves.left.and.right",
-            description: "Shows every remote press on screen, how long it was held and which remote sent it."
+            description: "Shows each remote press on screen: which button, how long it was held and which remote sent it. For fixing remote problems."
         ),
         "inputTest": SettingDescriptor(
             icon: "checklist",
-            description: "Asks you to press a few buttons and records what your remote sent, for Rivulet's diagnostics. Nothing about what you watch is included."
+            description: "Asks you to press a few buttons and records what your remote sent, to help report a remote problem. Nothing about what you watch is included."
         ),
 
         "sendDiagnostics": SettingDescriptor(
             icon: "stethoscope",
-            description: "Sends a snapshot of Rivulet's setup and recent logs, and gives you a code to quote in a report. No titles, servers, addresses or passwords."
+            description: "Sends Rivulet's setup and recent logs to the developer and gives you a code to quote in your report. No titles, servers, addresses or passwords."
         ),
 
         // MARK: Privacy
         "outsideDeveloper": SettingDescriptor(
             icon: "server.rack",
-            description: "Extra ratings, title logos, Discover, trivia and scores from the app developer's servers, which see each title you open. A self-built copy cannot use them, so leave this off."
+            description: "Extra ratings, logos, Discover, trivia and scores from the original developer's servers, which see each title you open. This copy can't use them; leave off."
         ),
         "outsidePlexAdvisory": SettingDescriptor(
             icon: "hand.raised",
-            description: "Asks Plex's online service for the full age guidance of each title you open, which tells Plex the title. Off shows only what your own server holds."
+            description: "Asks Plex's online service for a title's full age rating details, which tells Plex what you opened. Off: only what your own server has."
         ),
         "outsidePlexPeople": SettingDescriptor(
             icon: "person.crop.circle",
-            description: "Asks Plex's online service for an actor's biography and Known For titles when you open their page. Off shows only what is on your own server."
+            description: "Asks Plex's online service for an actor's biography and best-known titles when you open their page. Off: only what your own server has."
         ),
 
         // MARK: Content Filtering
         "cat_contentFilter": SettingDescriptor(
             icon: "hand.raised.fill",
-            description: "Mute language and skip scenes during playback without changing the file. Language comes from English subtitles; skips from a filter list."
+            description: "Mutes bad language and skips unwanted scenes while you watch. Your files are not changed."
         ),
         "cf_master": SettingDescriptor(
             icon: "hand.raised.fill",
-            description: "Turns the content filter on, muting and skipping by the categories below. A player button pauses it for the current title."
+            description: "Turns the filter on, using the choices below. A player button pauses it for one title. Downloads a 230 MB speech model the first time."
         ),
         "cf_profanity": SettingDescriptor(
             icon: "exclamationmark.bubble.fill",
-            description: "Mutes swearing at the strength you pick. Also applies to imported filter lists."
+            description: "Mutes swear words. Choose how strong a word has to be to get muted."
+        ),
+        "profanityStrength": SettingDescriptor(
+            icon: "dial.medium.fill",
+            description: "Mild and up mutes the most words. Strong only mutes just the worst ones."
         ),
         "cf_blasphemy": SettingDescriptor(
             icon: "hands.clap.fill",
-            description: "Mutes religious names used as exclamations, such as \"oh my god\". The word god on its own is never muted."
+            description: "Mutes religious names used as swearing, like \"oh my god\". The word \"god\" on its own is never muted."
         ),
         "cf_slur": SettingDescriptor(
             icon: "person.fill.xmark",
-            description: "Mutes racial, homophobic and other slurs in the dialogue."
+            description: "Mutes racist, homophobic and other slurs."
         ),
         "cf_sexualLanguage": SettingDescriptor(
             icon: "heart.slash.fill",
-            description: "Mutes crude and sexual language in the dialogue."
+            description: "Mutes crude and sexual language."
         ),
         "cf_customWords": SettingDescriptor(
             icon: "text.badge.plus",
-            description: "Your own words to mute, such as \"shut up\". Muted whenever the filter is on. A word matches only on its own, never inside another."
+            description: "Your own words or phrases to mute, like \"shut up\". Only whole words match, never part of a longer word."
         ),
         "cfw_add": SettingDescriptor(
             icon: "plus.circle.fill",
-            description: "Type a word or a short phrase to mute. Capitals and punctuation don't matter."
+            description: "Type a word or short phrase to mute. Capital letters and punctuation don't matter."
         ),
         "customWordRow": SettingDescriptor(
             icon: "text.badge.minus",
@@ -691,23 +719,23 @@ enum SettingsDescriptorStore {
         ),
         "cf_violence": SettingDescriptor(
             icon: "burst.fill",
-            description: "Skips violent and gory scenes. Needs a filter list: set Filter List URL below."
+            description: "Skips violent and gory scenes. Needs a scene list: see Filter List URL below."
         ),
         "cf_sexNudity": SettingDescriptor(
             icon: "eye.slash.fill",
-            description: "Skips scenes with sex or nudity. Needs a filter list: set Filter List URL below."
+            description: "Skips scenes with sex or nudity. Needs a scene list: see Filter List URL below."
         ),
         "cf_frightening": SettingDescriptor(
             icon: "theatermasks.fill",
-            description: "Skips frightening or intense scenes. Needs a filter list: set Filter List URL below."
+            description: "Skips frightening or intense scenes. Needs a scene list: see Filter List URL below."
         ),
         "cf_substances": SettingDescriptor(
             icon: "pills.fill",
-            description: "Skips scenes with drug, alcohol or tobacco use. Needs a filter list: set Filter List URL below."
+            description: "Skips scenes with drugs, alcohol or smoking. Needs a scene list: see Filter List URL below."
         ),
         "cf_sourceURL": SettingDescriptor(
             icon: "link",
-            description: "Optional. A folder or address with per-title MCF or EDL filter files. From moviecontentfilter.com, download the EDL with your copy's times."
+            description: "Needed to skip scenes: a folder or web address with scene lists (MCF or EDL files) for your titles, such as from moviecontentfilter.com."
         ),
     ]
 
@@ -720,7 +748,7 @@ enum SettingsDescriptorStore {
         switch section {
         case "hdr_Home": return "house.fill"
         case "hdr_Library": return "books.vertical.fill"
-        case "hdr_Details": return "star.leadinghalf.filled"
+        case "hdr_Movie & Show Pages": return "star.leadinghalf.filled"
         case "hdr_Live TV": return "tv.fill"
         case "hdr_Extras": return "sparkles"
         default: return nil

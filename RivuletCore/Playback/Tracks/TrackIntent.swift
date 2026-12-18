@@ -781,7 +781,7 @@ enum SubtitleMode: String, CaseIterable {
 
     var title: String {
         switch self {
-        case .foreignAudio: return String(localized: "Foreign Audio")
+        case .foreignAudio: return String(localized: "Foreign Language Only")
         case .always: return String(localized: "Always")
         case .off: return String(localized: "Off")
         case .forcedOnly: return String(localized: "Forced Only")

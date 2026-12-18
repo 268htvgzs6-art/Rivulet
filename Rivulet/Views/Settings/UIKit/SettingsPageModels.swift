@@ -287,8 +287,8 @@ enum SettingsContent {
             ![.favoriteMovies, .favoriteShows].contains(source) || PersonalHomeRows.offersFavorites
         }
         var rows = [SettingsRowItem(id: "resetHomeHero", title: "Reset", kind: .action(destructive: true, handler: { vc in
-            presentConfirm(on: vc, title: "Reset the Hero?",
-                           message: "The hero shows Trending only, with no playlists.",
+            presentConfirm(on: vc, title: "Reset the Top Banner?",
+                           message: "The banner goes back to Trending only, with no playlists.",
                            confirmTitle: "Reset", destructive: true) {
                 HeroSources.reset()
                 (vc as? SettingsPageViewController)?.reloadRows()
@@ -503,7 +503,7 @@ enum SettingsContent {
 
     private static var photos: [SettingsRowItem] {
         [
-            SettingsRowItem(id: PhotoPreferences.intervalKey, title: "Slideshow Interval", kind: .cycle(
+            SettingsRowItem(id: PhotoPreferences.intervalKey, title: "Time per Photo", kind: .cycle(
                 value: { String(localized: "\(Int(PhotoPreferences.slideInterval)) s") },
                 next: {
                     let all = PhotoPreferences.intervals
@@ -516,7 +516,7 @@ enum SettingsContent {
                         ? String(localized: "Dissolve") : String(localized: "Pan and Zoom")
                 },
                 next: { PhotoPreferences.transition = PhotoPreferences.transition == .dissolve ? .panAndZoom : .dissolve })),
-            SettingsRowItem(id: PhotoPreferences.playsClipsKey, title: "Play Clips in Slideshow", kind: .toggle(
+            SettingsRowItem(id: PhotoPreferences.playsClipsKey, title: "Play Videos in Slideshow", kind: .toggle(
                 get: { PhotoPreferences.playsClips }, set: { PhotoPreferences.playsClips = $0 })),
         ]
     }
@@ -531,14 +531,14 @@ enum SettingsContent {
             // App Icon row withheld on tvOS: App Store Connect rejects the alternate icons (ITMS-90471).
             // Profiles themselves are switched from the sidebar now, so this is
             // all that is left of the retired User Profiles page.
-            SettingsRowItem(id: "profilePickerOnLaunch", title: "Profile Picker on Launch",
+            SettingsRowItem(id: "profilePickerOnLaunch", title: "Ask Who's Watching",
                             kind: .toggle(
                                 get: { PlexUserProfileManager.shared.showProfilePickerOnLaunch },
                                 set: { PlexUserProfileManager.shared.showProfilePickerOnLaunch = $0 })),
             SettingsRowItem(id: "topShelfStyle", title: "Top Shelf",
                             kind: .cycle(value: { TopShelfCache.shared.fullScreen ? String(localized: "Full Screen") : String(localized: "Posters") },
                                          next: { TopShelfCache.shared.fullScreen.toggle() })),
-            toggle("skipPreview", "Skip Preview", key: "skipPreviewCarousel", default: false),
+            toggle("skipPreview", "Skip Preview Card", key: "skipPreviewCarousel", default: false),
             SettingsRowItem(id: "posterSpotlight", title: "Poster Spotlight", kind: .cycle(
                 value: {
                     let seconds = HomeHoldSettings.seconds
@@ -553,19 +553,19 @@ enum SettingsContent {
             // bare "Siri" row under SIRI.
             .header("Home"),
             SettingsRowItem(id: "homeRows", title: "Rows", kind: .navigation(.homeRows)),
-            SettingsRowItem(id: "homeHero", title: "Hero",
+            SettingsRowItem(id: "homeHero", title: "Top Banner",
                             kind: .navigationValue(.homeHeroPicker, value: { homeHeroTitle })),
             toggle("personalizedRecs", "Personalized Recommendations", key: "enablePersonalizedRecommendations", default: false)
         ]
         rows += [
             .header("Library"),
-            toggle("libraryHero", "Hero", key: "showLibraryHero", default: true),
-            toggle("recentRows", "Recent Rows", key: "showLibraryRecentRows", default: true),
+            toggle("libraryHero", "Top Banner", key: "showLibraryHero", default: true),
+            toggle("recentRows", "Recently Added Row", key: "showLibraryRecentRows", default: true),
 
-            .header("Details"),
+            .header("Movie & Show Pages"),
             SettingsRowItem(id: "detailRating", title: "Rating",
                             kind: .navigationValue(.detailRatingPicker, value: { MediaRating.detailSource.name })),
-            SettingsRowItem(id: "seasonStyle", title: "Seasons",
+            SettingsRowItem(id: "seasonStyle", title: "Season Layout",
                             kind: .cycle(value: { SeasonPosterStyle.isEnabled ? String(localized: "Posters") : String(localized: "Episode Row") },
                                          next: { SeasonPosterStyle.isEnabled.toggle() })),
             SettingsRowItem(id: "themeMusic", title: "Theme Music",
@@ -582,7 +582,7 @@ enum SettingsContent {
             .header("Live TV"),
         ] + liveTVLookRows + [
             .header("Extras"),
-            toggle("easterEggs", "Easter Eggs", key: EasterEggs.key, default: true)
+            toggle("easterEggs", "Seasonal Surprises", key: EasterEggs.key, default: true)
         ]
         // Anime Scores closes the Details group; inserted here so the literal above stays quick to type-check.
         if let volume = rows.firstIndex(where: { $0.id == "themeMusicVolume" }) {
@@ -603,7 +603,7 @@ enum SettingsContent {
     /// keys in both places, and each page reads them when it opens.
     private static var liveTVLookRows: [SettingsRowItem] {
         [
-            SettingsRowItem(id: "defaultLayout", title: "Default Layout",
+            SettingsRowItem(id: "defaultLayout", title: "Default View",
                             kind: .cycle(value: { (LiveTVLayout(rawValue: SettingsStore.string("liveTVLayout", default: LiveTVLayout.fallback.rawValue)) ?? .fallback).description },
                                          next: { cycleLiveTVLayout() }))
         ]
@@ -620,13 +620,13 @@ enum SettingsContent {
                             kind: .navigationValue(.audioLanguagePicker, value: {
                                 TrackLanguage.audioSettingName(TrackIntentStore.audioIntent.map { TrackLanguage.normalize($0.language) })
                             })),
-            SettingsRowItem(id: "subtitleMode", title: "Subtitles",
+            SettingsRowItem(id: "subtitleMode", title: "Show Subtitles",
                             kind: .navigationValue(.subtitleModePicker, value: { SubtitleMode.current.title })),
             SettingsRowItem(id: "subtitleLanguage", title: "Subtitle Language",
                             kind: .navigationValue(.subtitleLanguagePicker, value: {
                                 TrackLanguage.displayName(TrackLanguage.normalize(TrackIntentStore.subtitleLanguage))
                             }), isEnabled: subtitlesOn),
-            SettingsRowItem(id: "subtitleSDH", title: "SDH Subtitles",
+            SettingsRowItem(id: "subtitleSDH", title: "Subtitles for the Deaf (SDH)",
                             kind: .toggle(get: { TrackIntentStore.subtitleSDH },
                                           set: { TrackIntentStore.setSubtitles(sdh: $0) }),
                             isEnabled: subtitlesOn),
@@ -644,7 +644,7 @@ enum SettingsContent {
                                                  SubtitleAppearance.nextBrightness(after: SubtitleAppearance.brightness)
                                          })),
             // Turning it on fetches the speech model that writes them; the value shows its download.
-            SettingsRowItem(id: "generatedSubtitles", title: "Generated Subtitles (English)", kind: .selectable(
+            SettingsRowItem(id: "generatedSubtitles", title: "Auto-Generated Subtitles (English)", kind: .selectable(
                 isSelected: { false },
                 value: { generatedSubtitlesValue },
                 handler: { vc in
@@ -654,20 +654,20 @@ enum SettingsContent {
                     if on { SpeechModelStore.shared.prepare() }
                     (vc as? SettingsPageViewController)?.reloadRows()
                 })),
-            .header("Resume"),
+            .header("Continue Watching"),
             toggle("instantResume", "Instant Resume", key: "continueWatchingInstantResume", default: true),
             // The prompt only has anything to interrupt while a Continue
             // Watching tile plays on Select, so it dims with Instant Resume off.
-            toggle("promptResumeOrRestart", "Resume or Restart Prompt", key: "promptResumeOrRestart", default: false,
+            toggle("promptResumeOrRestart", "Ask to Resume or Start Over", key: "promptResumeOrRestart", default: false,
                    enabledWhen: { SettingsStore.bool("continueWatchingInstantResume", default: true) }),
             .header("Pause"),
             toggle("pauseScreen", "Pause Screen", key: UniversalPlayerViewModel.pauseScreenKey, default: true),
             .header("Streaming Quality"),
-            SettingsRowItem(id: "homeStreamingQuality", verbatim: String(localized: "streaming.home", defaultValue: "Home"),
+            SettingsRowItem(id: "homeStreamingQuality", title: "At Home",
                             kind: .navigationValue(.homeQualityPicker, value: {
                                 StreamingQuality.setting(home: true).label
                             })),
-            SettingsRowItem(id: "awayStreamingQuality", title: "Away",
+            SettingsRowItem(id: "awayStreamingQuality", title: "Away from Home",
                             kind: .navigationValue(.awayQualityPicker, value: {
                                 StreamingQuality.setting(home: false).label
                             })),
@@ -684,15 +684,15 @@ enum SettingsContent {
             skipModeRow("autoSkipIntro", "Intro", marker: "intro"),
             skipModeRow("autoSkipAds", "Ads", marker: "commercial"),
             skipModeRow("autoSkipRecap", "Recap", marker: "recap"),
-            toggle("useIntroDB", "Community Marker Database", key: "useIntroDB", default: false),
+            toggle("useIntroDB", "Find Skip Times Online", key: "useIntroDB", default: false),
             .header("Autoplay"),
-            SettingsRowItem(id: "autoplayCountdown", title: "Countdown",
+            SettingsRowItem(id: "autoplayCountdown", title: "Countdown to Next Episode",
                             kind: .navigationValue(.autoplayCountdownPicker, value: {
                                 AutoplayCountdown(rawValue: SettingsStore.int("autoplayCountdown", default: AutoplayCountdown.fiveSeconds.rawValue))?.description ?? ""
                             })),
-            SettingsRowItem(id: "autoplayLimit", title: "Limit",
+            SettingsRowItem(id: "autoplayLimit", title: "Stop Autoplay After",
                             kind: .navigationValue(.autoplayLimitPicker, value: { AutoplayLimit.current.description })),
-            SettingsRowItem(id: "atTheCredits", title: "Credits", kind: .cycle(
+            SettingsRowItem(id: "atTheCredits", title: "When Credits Start", kind: .cycle(
                 value: { CreditsBehavior.current().label },
                 next: {
                     let all = CreditsBehavior.allCases
@@ -706,10 +706,10 @@ enum SettingsContent {
                                                                   CinemaExtras.count == CinemaExtras.countOptions.upperBound
                                                                       ? 0 : CinemaExtras.count + 1)
                                          })),
-            .header("Home Theater"),
+            .header("Picture & Sound"),
         ] + dolbyVisionRows + [
             toggle("upscaleLowResolution", "Upscale SD and 720p", key: AetherPlayer.upscaleKey, default: false),
-            toggle("stereoWithSubwoofer", "Stereo with Subwoofer", key: StereoWithSubwoofer.key, default: false),
+            toggle("stereoWithSubwoofer", "Stereo with Subwoofer (2.1)", key: StereoWithSubwoofer.key, default: false),
         ] + selfBuiltHomeTheaterRows + [
             .header("Filtering"),
             SettingsRowItem(id: "cat_contentFilter", title: "Content Filtering",
@@ -722,7 +722,7 @@ enum SettingsContent {
     /// Only where the TV takes Dolby Vision (#811).
     private static var dolbyVisionRows: [SettingsRowItem] {
         guard AetherPlayer.displaySupportsDolbyVision else { return [] }
-        return [SettingsRowItem(id: "dolbyVision", title: "Dolby Vision",
+        return [SettingsRowItem(id: "dolbyVision", title: "Dolby Vision Profile 7",
                                 kind: .navigationValue(.dolbyVisionPicker, value: { DolbyVisionProfile7Mode.current(dualLayerBuilt: AetherPlayer.buildsFEL).title }))]
     }
 
@@ -760,7 +760,7 @@ enum SettingsContent {
         ]
 
         // Language categories (auto-detected from subtitles)
-        rows.append(.header("Audio"))
+        rows.append(.header("Mute Words"))
         rows.append(SettingsRowItem(id: "cf_profanity", title: "Profanity",
                                     kind: .navigationValue(.contentFilterStrength, value: {
                                         profanityOn ? strengthLabel(currentProfanityStrength()) : String(localized: "Off")
@@ -775,7 +775,7 @@ enum SettingsContent {
                                     })))
 
         // Scene categories (require an imported filter list)
-        rows.append(.header("Visual"))
+        rows.append(.header("Skip Scenes"))
         rows.append(categoryToggle(.violence, id: "cf_violence"))
         rows.append(categoryToggle(.sexNudity, id: "cf_sexNudity"))
         rows.append(categoryToggle(.frightening, id: "cf_frightening"))
@@ -867,22 +867,22 @@ enum SettingsContent {
     private static var liveTV: [SettingsRowItem] {
         [
             SettingsRowItem(id: "liveTVSources", title: "Live TV Sources", kind: .navigation(.iptv)),
-            SettingsRowItem(id: "liveTVFavorites", title: "Favorites", kind: .navigation(.liveTVFavorites)),
+            SettingsRowItem(id: "liveTVFavorites", title: "Favorite Channels", kind: .navigation(.liveTVFavorites)),
         ] + liveTVLookRows + [
             toggle("combineSources", "Combine Sources", key: "combineLiveTVSources", default: true),
             toggle("keepPlayingInGuide", "Keep Playing in Guide", key: "liveTVKeepPlayingInGuide", default: true),
-            SettingsRowItem(id: "liveTVSuggestions", title: "Suggestions", kind: .toggle(
+            SettingsRowItem(id: "liveTVSuggestions", title: "Channel Suggestions", kind: .toggle(
                 get: { SettingsStore.bool(LiveTVDataStore.suggestionsKey, default: true) },
                 set: { SettingsStore.setBool(LiveTVDataStore.suggestionsKey, $0) },
                 didChange: { isOn, vc in
                     guard !isOn else { return }
                     vc.present(ConfirmationPopupViewController(
-                        title: String(localized: "Erase What For You Learned?"),
-                        message: String(localized: "Suggestions are off. Erase what Rivulet learned from what you watch, or keep it for if you turn them back on."),
+                        title: String(localized: "Erase What Rivulet Learned?"),
+                        message: String(localized: "Channel Suggestions are off. Erase what Rivulet learned from what you watch, or keep it in case you turn them back on."),
                         confirmTitle: String(localized: "Erase"), cancelTitle: String(localized: "Keep"), destructive: true,
                         onConfirm: { LiveTVDataStore.shared.forgetViewings() }), animated: true)
                 })),
-            toggle("confirmExitMultiview", "Confirm Exit Multiview", key: "confirmExitMultiview", default: true)
+            toggle("confirmExitMultiview", "Ask Before Leaving Multiview", key: "confirmExitMultiview", default: true)
         ]
     }
 
@@ -929,7 +929,7 @@ enum SettingsContent {
 
     /// Add a row only with its reader: crossfade and quality badges have none.
     private static var music: [SettingsRowItem] {
-        [toggle(MusicAudioProcessor.loudnessLevelingKey, "Loudness Leveling",
+        [toggle(MusicAudioProcessor.loudnessLevelingKey, "Even Out Song Volume",
                 key: MusicAudioProcessor.loudnessLevelingKey, default: false)]
     }
 
@@ -1523,11 +1523,11 @@ enum SettingsContent {
 
     private static var cache: [SettingsRowItem] {
         [
-            SettingsRowItem(id: "forceRefresh", title: "Force Refresh Libraries",
+            SettingsRowItem(id: "forceRefresh", title: "Reload Libraries",
                             kind: .action(destructive: false, handler: { vc in
-                presentConfirm(on: vc, title: "Force Refresh Libraries?",
-                               message: "This clears the metadata cache and reloads your libraries from all your servers.",
-                               confirmTitle: "Refresh", destructive: false) {
+                presentConfirm(on: vc, title: "Reload Libraries?",
+                               message: "Rivulet forgets its saved library info and loads everything again from your servers.",
+                               confirmTitle: "Reload", destructive: false) {
                     Task {
                         await CacheManager.shared.clearAllCache()
                         await reloadFromServer()
@@ -1537,7 +1537,7 @@ enum SettingsContent {
             SettingsRowItem(id: "clearAllCache", title: "Clear All Cache",
                             kind: .action(destructive: true, handler: { vc in
                 presentConfirm(on: vc, title: "Clear All Cache?",
-                               message: "Removes all cached images and metadata. Content will be re-downloaded.",
+                               message: "Deletes all saved pictures and library info. They download again as you browse.",
                                confirmTitle: "Clear Cache", destructive: true) {
                     Task {
                         await ImageCacheManager.shared.clearAll()
@@ -1723,7 +1723,7 @@ enum SettingsContent {
         // Typed, and joined to the Privacy rows below, so the literal stays quick to type-check.
         let rows: [SettingsRowItem] = [
             SettingsRowItem(id: "about_version", title: "Version", kind: .info(value: { version })),
-            SettingsRowItem(id: "changelog", title: "Changelog", kind: .action(destructive: false, handler: { vc in
+            SettingsRowItem(id: "changelog", title: "Release Notes", kind: .action(destructive: false, handler: { vc in
                 presentChangelog(on: vc)
             })),
             SettingsRowItem(id: "licensesLegal", title: "Licenses & Legal", kind: .action(destructive: false, handler: { vc in
@@ -1731,17 +1731,17 @@ enum SettingsContent {
             })),
             // Writes through InputProbe rather than SettingsStore directly so
             // the HUD appears and disappears with the toggle.
-            SettingsRowItem(id: "inputDiagnostics", title: "Input Diagnostics", kind: .toggle(
+            SettingsRowItem(id: "inputDiagnostics", title: "Show Remote Presses", kind: .toggle(
                 get: { InputProbe.isEnabled },
                 set: { InputProbe.setEnabled($0) }
             )),
             // Runs whether or not the toggle above is on: the test is the
             // supported way to report a remote problem, so it must not need a
             // second switch flipped first.
-            SettingsRowItem(id: "inputTest", title: "Run Input Test", kind: .action(destructive: false, handler: { vc in
+            SettingsRowItem(id: "inputTest", title: "Test Your Remote", kind: .action(destructive: false, handler: { vc in
                 vc.present(InputTestViewController(), animated: true)
             })),
-            SettingsRowItem(id: "sendDiagnostics", title: "Send Diagnostics", kind: .action(destructive: false, handler: { vc in
+            SettingsRowItem(id: "sendDiagnostics", title: "Send Problem Report", kind: .action(destructive: false, handler: { vc in
                 guard !DiagnosticsReport.isSending else { return }
                 let page = vc as? SettingsPageViewController
                 Task { @MainActor in
@@ -1751,12 +1751,12 @@ enum SettingsContent {
                     switch outcome {
                     case .server(let code):
                         popup = ConfirmationPopupViewController(
-                            title: String(localized: "Diagnostics Sent"),
+                            title: String(localized: "Report Sent"),
                             message: String(localized: "Your code is \(code). Include it in your GitHub issue or message so the report can be found."),
                             confirmTitle: String(localized: "OK"), cancelTitle: nil, onConfirm: {})
                     case .failed:
                         popup = ConfirmationPopupViewController(
-                            title: String(localized: "Couldn't Send Diagnostics"),
+                            title: String(localized: "Couldn't Send Report"),
                             message: String(localized: "The report is saved and will be sent with your next attempt."),
                             confirmTitle: String(localized: "OK"), cancelTitle: nil, onConfirm: {})
                     }

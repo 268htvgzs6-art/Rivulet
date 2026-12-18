@@ -8,8 +8,8 @@ enum MarkerSkipMode: String, CaseIterable {
 
     var label: String {
         switch self {
-        case .manual: return String(localized: "Manual")
-        case .automatic: return String(localized: "Automatic")
+        case .manual: return String(localized: "Button")
+        case .automatic: return String(localized: "Auto-Skip")
         case .off: return String(localized: "Off")
         }
     }
