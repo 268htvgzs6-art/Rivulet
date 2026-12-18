@@ -119,12 +119,13 @@ final class CardTrackListView: UIView, RailPanelMenuHandling {
             }
         }
         let value = tracks.first { $0.id == (selectedTrackId ?? onTrackId) }?.subtitleMenuTitle
-        // Font (a submenu) after Style, and Brightness after the other steppers. Both write
-        // the same keys as Settings and restyle the captions while the video plays.
+        // Font (a submenu) after Style, and Size then Brightness after the other steppers. All
+        // write the same keys as Settings and restyle the captions while the video plays.
         return CardTrackListView(header: String(localized: "Subtitles"), rows: rows, actions: actions,
                                  choices: [CardChoiceConfig.captionStyle(), CardChoiceConfig.subtitleFont()]
                                      .compactMap { $0 },
-                                 steppers: steppers + [CardStepperConfig.subtitleBrightness()],
+                                 steppers: steppers + [CardStepperConfig.subtitleSize(),
+                                                       CardStepperConfig.subtitleBrightness()],
                                  languageRows: languageRows, languageValue: value,
                                  onSelect: onSelect)
     }
@@ -654,6 +655,20 @@ struct CardStepperConfig {
         self.title = String(localized: title)
         self.value = value
         self.onStep = onStep
+    }
+
+    /// Subtitle Size in the player (fork), 50% to 200% of the system caption size in 10% steps
+    /// (Right larger). Writes the Settings key, and the caption-change notification resizes the
+    /// overlay live.
+    static func subtitleSize() -> CardStepperConfig {
+        CardStepperConfig(
+            title: "Size",
+            value: { SubtitleAppearance.sizeLabel(SubtitleAppearance.size) },
+            onStep: { step in
+                let next = SubtitleAppearance.steppedSize(SubtitleAppearance.size, by: step)
+                guard abs(next - SubtitleAppearance.size) > 0.001 else { return }
+                SubtitleAppearance.size = next
+            })
     }
 
     /// Subtitle Brightness in the player, 100% to 40% in 10% steps (Right brighter). Writes the

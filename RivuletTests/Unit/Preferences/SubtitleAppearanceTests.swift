@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2025-2026 Bain Gurley
 
-// Subtitle Font and Subtitle Brightness.
+// Subtitle Font, Subtitle Size (fork) and Subtitle Brightness.
 
 import CoreGraphics
 import XCTest
@@ -79,6 +79,47 @@ final class SubtitleAppearanceTests: XCTestCase {
         XCTAssertEqual(SubtitleAppearance.dimASSColor(0xFFFFFF00, by: 0.4), 0x66666600)
         XCTAssertEqual(SubtitleAppearance.dimASSColor(0xFF0000_80, by: 0.5), 0x80000080)
         XCTAssertEqual(SubtitleAppearance.dimASSColor(0x12345678, by: 1), 0x12345678)
+    }
+
+    // MARK: Size (fork)
+
+    func test_sizeOptions_runFiftyToTwoHundredInTens() {
+        XCTAssertEqual(SubtitleAppearance.sizeOptions.count, 16)
+        XCTAssertEqual(SubtitleAppearance.sizeOptions.first, 0.5)
+        XCTAssertEqual(SubtitleAppearance.sizeOptions.last, 2.0)
+        XCTAssertTrue(SubtitleAppearance.sizeOptions.contains(1.0))
+    }
+
+    func test_clampSize_holdsToFiftyThroughTwoHundred() {
+        XCTAssertEqual(SubtitleAppearance.clampSize(0.1), 0.5)
+        XCTAssertEqual(SubtitleAppearance.clampSize(3), 2)
+        XCTAssertEqual(SubtitleAppearance.clampSize(.nan), 1)
+        XCTAssertEqual(SubtitleAppearance.clampSize(1.3), 1.3)
+    }
+
+    /// The in-player stepper: Right larger, Left smaller, stopping at 200% and 50%.
+    func test_steppedSize_stepsTenPercent_andStopsAtTheEnds() {
+        XCTAssertEqual(SubtitleAppearance.steppedSize(1, by: 1), 1.1, accuracy: 0.0001)
+        XCTAssertEqual(SubtitleAppearance.steppedSize(1, by: -1), 0.9, accuracy: 0.0001)
+        XCTAssertEqual(SubtitleAppearance.steppedSize(2, by: 1), 2)
+        XCTAssertEqual(SubtitleAppearance.steppedSize(0.5, by: -1), 0.5)
+        // An off-grid stored value steps from its nearest option.
+        XCTAssertEqual(SubtitleAppearance.steppedSize(1.23, by: 1), 1.3, accuracy: 0.0001)
+    }
+
+    func test_sizeLabel_isAWholePercent() {
+        XCTAssertEqual(SubtitleAppearance.sizeLabel(1), "100%")
+        XCTAssertEqual(SubtitleAppearance.sizeLabel(SubtitleAppearance.sizeOptions[2]), "70%")
+        XCTAssertEqual(SubtitleAppearance.sizeLabel(5), "200%")
+    }
+
+    func test_settingSize_postsTheCaptionChangeNotification() {
+        let saved = UserDefaults.standard.object(forKey: SubtitleAppearance.sizeKey)
+        defer { UserDefaults.standard.set(saved, forKey: SubtitleAppearance.sizeKey) }
+        let posted = expectation(forNotification: CaptionAppearance.changedNotification, object: nil)
+        SubtitleAppearance.size = 1.4
+        wait(for: [posted], timeout: 1)
+        XCTAssertEqual(SubtitleAppearance.size, 1.4)
     }
 
     // MARK: Font

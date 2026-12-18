@@ -62,6 +62,40 @@ final class CaptionSizingTests: XCTestCase {
         XCTAssertEqual(M.strokeWidthPercent(pointSize: 52, edge: .dropShadow), 5.56, accuracy: 0.01)
     }
 
+    /// Subtitle Size (fork) multiplies whatever the system style gives, Default included.
+    func test_pointSize_subtitleSize_multipliesTheSystemSize() {
+        typealias M = CaptionOverlayView.Metrics
+        let edited = M.pointSize(presentationHeight: presentationHeight, fontScale: 1.0)
+        XCTAssertEqual(M.pointSize(presentationHeight: presentationHeight, fontScale: 1.0, sizeScale: 1.5),
+                       (edited * 1.5).rounded())
+        let systemDefault = M.pointSize(presentationHeight: presentationHeight, fontScale: 1.0, isSystemDefault: true)
+        XCTAssertEqual(M.pointSize(presentationHeight: presentationHeight, fontScale: 1.0,
+                                   isSystemDefault: true, sizeScale: 0.5),
+                       (systemDefault * 0.5).rounded())
+    }
+
+    /// Picture cues scale together about their bottom centre, keeping their gaps.
+    func test_scaledPictureFrames_growAboutTheBottomCentre_andKeepTheirGaps() {
+        let picture = CGRect(x: 0, y: 0, width: 1920, height: 1080)
+        let top = CGRect(x: 760, y: 880, width: 400, height: 50)
+        let bottom = CGRect(x: 710, y: 940, width: 500, height: 50)
+        let scaled = CaptionOverlayView.Metrics.scaledPictureFrames([top, bottom], by: 2, within: picture)
+        XCTAssertEqual(scaled[1], CGRect(x: 460, y: 890, width: 1000, height: 100))
+        XCTAssertEqual(scaled[0], CGRect(x: 560, y: 770, width: 800, height: 100))
+        XCTAssertLessThanOrEqual(scaled[0].maxY, scaled[1].minY)
+        XCTAssertEqual(CaptionOverlayView.Metrics.scaledPictureFrames([top], by: 1, within: picture), [top])
+    }
+
+    /// A scaled cue near the edge moves back onto the picture.
+    func test_scaledPictureFrames_stayOnThePicture() {
+        let picture = CGRect(x: 0, y: 140, width: 1920, height: 800)
+        let cue = CGRect(x: 1700, y: 880, width: 200, height: 50)
+        let scaled = CaptionOverlayView.Metrics.scaledPictureFrames([cue], by: 2, within: picture)[0]
+        XCTAssertEqual(scaled.size, CGSize(width: 400, height: 100))
+        XCTAssertLessThanOrEqual(scaled.maxX, picture.maxX)
+        XCTAssertLessThanOrEqual(scaled.maxY, picture.maxY)
+    }
+
     /// A degenerate layout pass must not collapse captions to nothing.
     func test_pointSize_withZeroHeight_fallsBackToTheAssumedPresentation() {
         let size = CaptionOverlayView.Metrics.pointSize(presentationHeight: 0, fontScale: 1.0,

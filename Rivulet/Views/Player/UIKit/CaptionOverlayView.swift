@@ -111,12 +111,35 @@ final class CaptionOverlayView: UIView {
         /// or any edited style does not (#422).
         static let systemDefaultFraction: CGFloat = 0.0428
 
-        /// Caption point size for a presentation height and reported character size.
+        /// Caption point size for a presentation height and reported character size,
+        /// times the Subtitle Size setting (`sizeScale`, fork; 1 is AVKit's size).
         static func pointSize(presentationHeight: CGFloat, fontScale: CGFloat,
-                              isSystemDefault: Bool = false) -> CGFloat {
+                              isSystemDefault: Bool = false, sizeScale: CGFloat = 1) -> CGFloat {
             let height = presentationHeight > 0 ? presentationHeight : assumedVideoHeight
-            return isSystemDefault ? (height * systemDefaultFraction).rounded(.down)
-                                   : (height * fractionPerUnit).rounded(.down) * fontScale
+            let system = isSystemDefault ? (height * systemDefaultFraction).rounded(.down)
+                                         : (height * fractionPerUnit).rounded(.down) * fontScale
+            return sizeScale == 1 ? system : (system * sizeScale).rounded()
+        }
+
+        /// Picture cues (PGS, VobSub) at the Subtitle Size: the frame's cues grow or shrink
+        /// together about the bottom centre of all of them, so stacked lines keep their gaps
+        /// and the bottom line keeps its place, then move back onto the picture if needed.
+        static func scaledPictureFrames(_ frames: [CGRect], by scale: CGFloat, within picture: CGRect) -> [CGRect] {
+            guard scale != 1, let first = frames.first else { return frames }
+            let union = frames.dropFirst().reduce(first) { $0.union($1) }
+            let anchor = CGPoint(x: union.midX, y: union.maxY)
+            func scaled(_ r: CGRect) -> CGRect {
+                CGRect(x: anchor.x + (r.minX - anchor.x) * scale, y: anchor.y + (r.minY - anchor.y) * scale,
+                       width: r.width * scale, height: r.height * scale)
+            }
+            let group = scaled(union)
+            // Keep the group on the picture; one taller or wider than it keeps its top-left there.
+            var dx: CGFloat = 0, dy: CGFloat = 0
+            if group.maxX > picture.maxX { dx = picture.maxX - group.maxX }
+            if group.minX + dx < picture.minX { dx = picture.minX - group.minX }
+            if group.maxY > picture.maxY { dy = picture.maxY - group.maxY }
+            if group.minY + dy < picture.minY { dy = picture.minY - group.minY }
+            return frames.map { scaled($0).offsetBy(dx: dx, dy: dy) }
         }
 
         /// The highest the Height setting may rest the default band's bottom edge.
@@ -226,6 +249,7 @@ final class CaptionOverlayView: UIView {
         self.assView = ASSOverlayView(model: model)
         super.init(frame: .zero)
         assView.brightness = style.textBrightness
+        assView.fontScale = Double(style.sizeScale)
 
         backgroundColor = .clear
         isUserInteractionEnabled = false
@@ -251,6 +275,7 @@ final class CaptionOverlayView: UIView {
 
     private func syncASS() {
         assView.brightness = style.textBrightness
+        assView.fontScale = Double(style.sizeScale)
         assView.track = libassAllowed && !isHidden ? assTrack : nil
     }
 
@@ -372,7 +397,7 @@ final class CaptionOverlayView: UIView {
     /// Caption point size for this presentation, before per-cue styling.
     private func baseFontSize(in size: CGSize) -> CGFloat {
         Metrics.pointSize(presentationHeight: size.height, fontScale: style.fontScale,
-                          isSystemDefault: style.isSystemDefault)
+                          isSystemDefault: style.isSystemDefault, sizeScale: style.sizeScale)
     }
 
     // MARK: Layout
@@ -393,13 +418,17 @@ final class CaptionOverlayView: UIView {
 
         // `SubtitleImage.position` is normalized to the source video frame, so
         // map it onto the picture, not the bounds.
-        for entry in bitmapCues {
-            entry.view.frame = CGRect(
+        let bitmapFrames = bitmapCues.map { entry in
+            CGRect(
                 x: picture.minX + entry.position.minX * picture.width,
                 y: picture.minY + entry.position.minY * picture.height,
                 width: entry.position.width * picture.width,
                 height: entry.position.height * picture.height
             )
+        }
+        for (entry, frame) in zip(bitmapCues, Metrics.scaledPictureFrames(bitmapFrames, by: style.sizeScale,
+                                                                         within: picture)) {
+            entry.view.frame = frame
         }
 
         let unplaced = textCues.filter { $0.placement == nil }

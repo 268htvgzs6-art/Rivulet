@@ -45,6 +45,16 @@ final class ASSOverlayView: UIView {
         }
     }
 
+    /// Subtitle Size (0.5...2, fork): libass's font scale, as mpv's sub-scale applies it to
+    /// ASS by default. Scales every line's text, signs included; a change re-renders.
+    var fontScale: Double = 1 {
+        didSet {
+            guard fontScale != oldValue, let renderer else { return }
+            renderer.setFontScale(fontScale)
+            resetSchedule(blank: false)
+        }
+    }
+
     /// The video's own size, for libass's aspect and blur scale.
     var storageSize: CGSize = .zero {
         didSet { if storageSize != oldValue { configureRenderer() } }
@@ -106,6 +116,7 @@ final class ASSOverlayView: UIView {
     private func rebuildRenderer() {
         renderer = track.flatMap { LibassRenderer(header: $0.header, fonts: $0.fonts) }
         renderer?.setBrightness(brightness)
+        renderer?.setFontScale(fontScale)
         fedIDs.removeAll()
         fedKeys.removeAll()
         configuration = []

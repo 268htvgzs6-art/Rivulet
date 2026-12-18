@@ -92,6 +92,10 @@ struct CaptionStyle: Equatable, @unchecked Sendable {
     /// over a cue's own font face.
     var usesChosenFont: Bool = false
 
+    /// Subtitle Size (0.5...2, fork): multiplies the size the system style gives,
+    /// for plain captions, libass and picture cues alike.
+    var sizeScale: CGFloat = 1
+
     /// A content colour at the Subtitle Brightness, alpha kept.
     func dimmed(_ color: CGColor) -> CGColor {
         SubtitleAppearance.dim(color, by: textBrightness)
@@ -157,6 +161,7 @@ struct CaptionStyle: Equatable, @unchecked Sendable {
             && lhs.edge == rhs.edge
             && lhs.textBrightness == rhs.textBrightness
             && lhs.usesChosenFont == rhs.usesChosenFont
+            && lhs.sizeScale == rhs.sizeScale
             && descriptorsEqual(lhs.fontDescriptor, rhs.fontDescriptor)
     }
 
@@ -271,7 +276,8 @@ enum CaptionAppearance {
             allowsContentFont: allowsContentFont,
             edge: edge,
             textBrightness: brightness,
-            usesChosenFont: chosenFontDescriptor != nil
+            usesChosenFont: chosenFontDescriptor != nil,
+            sizeScale: CGFloat(SubtitleAppearance.size)
         )
     }
 

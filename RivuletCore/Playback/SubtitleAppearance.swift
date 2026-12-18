@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2025-2026 Bain Gurley
 
-// Subtitle Font and Subtitle Brightness, layered on top of the system caption
-// style (CaptionAppearance). The font applies to plain captions only; brightness
-// dims the text colour (not its opacity) for plain, libass and picture captions.
+// Subtitle Font, Subtitle Size and Subtitle Brightness, layered on top of the
+// system caption style (CaptionAppearance). The font applies to plain captions
+// only; size scales the system caption size for plain, libass and picture
+// captions (fork); brightness dims the text colour (not its opacity) for all three.
 
 import CoreGraphics
 import CoreText
@@ -18,6 +19,8 @@ nonisolated enum SubtitleAppearance {
     static let fontFamilyKey = "subtitleFontFamily"
     /// Double in 0.4...1.0; absent = 1.0.
     static let brightnessKey = "subtitleBrightness"
+    /// Double in 0.5...2.0, a multiple of the system caption size; absent = 1.0 (fork).
+    static let sizeKey = "subtitleSize"
 
     /// Posts the caption-change notification, so every caption surface that
     /// already restyles on a system caption change picks either setting up.
@@ -65,6 +68,50 @@ nonisolated enum SubtitleAppearance {
 
     static func brightnessLabel(_ value: Double) -> String {
         "\(Int((clampBrightness(value) * 100).rounded()))%"
+    }
+
+    // MARK: Size (fork)
+
+    // A multiple of the size the system caption style gives (Settings > Accessibility >
+    // Subtitles and Captioning > Style), which stays the base: 100% is that size unchanged.
+
+    static let minimumSize = 0.5
+    static let maximumSize = 2.0
+    /// 50% to 200% in 10% steps, smallest first (the Settings list and the player's stepper).
+    static let sizeOptions: [Double] = (5...20).map { Double($0) / 10 }
+
+    static func clampSize(_ value: Double) -> Double {
+        guard value.isFinite else { return 1 }
+        return min(max(value, minimumSize), maximumSize)
+    }
+
+    static var size: Double {
+        get {
+            guard let stored = UserDefaults.standard.object(forKey: sizeKey) as? Double else { return 1 }
+            return clampSize(stored)
+        }
+        set {
+            UserDefaults.standard.set(clampSize(newValue), forKey: sizeKey)
+            notifyChanged()
+        }
+    }
+
+    /// The player's stepper: Right (+1) is 10% larger, Left (-1) 10% smaller, stopping at
+    /// 200% and 50%. A value between options moves to the nearest one first.
+    static func steppedSize(_ current: Double, by step: Int) -> Double {
+        let index = sizeOptions.firstIndex { abs($0 - current) < 0.001 }
+            ?? sizeOptions.indices.min { abs(sizeOptions[$0] - current) < abs(sizeOptions[$1] - current) }
+            ?? 0
+        let next = min(max(index + step, 0), sizeOptions.count - 1)
+        return sizeOptions[next]
+    }
+
+    static func isSizeSelected(_ option: Double) -> Bool {
+        abs(size - option) < 0.001
+    }
+
+    static func sizeLabel(_ value: Double) -> String {
+        "\(Int((clampSize(value) * 100).rounded()))%"
     }
 
     /// Multiplies a colour's RGB by `factor` and keeps its alpha: white at 0.4

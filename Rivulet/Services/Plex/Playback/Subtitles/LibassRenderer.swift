@@ -78,6 +78,8 @@ nonisolated final class LibassRenderer: @unchecked Sendable {
     /// Subtitle Brightness, applied while compositing. A change forces the
     /// next render out even when libass reports no change.
     private var brightness = 1.0
+    /// Subtitle Size, libass's font scale (1 = the script's own sizes).
+    private var fontScale = 1.0
     private var restyled = false
 
     /// One library per renderer, so a track's memory fonts are never shared
@@ -141,6 +143,19 @@ nonisolated final class LibassRenderer: @unchecked Sendable {
         queue.async { [self] in
             guard value != brightness else { return }
             brightness = value
+            needsRender = true
+            restyled = true
+        }
+    }
+
+    /// Subtitle Size (0.5...2, fork) as libass's font scale, which multiplies every
+    /// font size the script sets. A change forces the next render out.
+    func setFontScale(_ value: Double) {
+        let scale = value.isFinite ? min(max(value, 0.5), 2) : 1
+        queue.async { [self] in
+            guard scale != fontScale else { return }
+            fontScale = scale
+            ass_set_font_scale(renderer, scale)
             needsRender = true
             restyled = true
         }

@@ -46,6 +46,7 @@ enum SettingsDescriptorStore {
         if id.hasPrefix("dv7_") { return descriptors["dolbyVision"] }
         if id.hasPrefix("sm_") { return descriptors["subtitleMode"] }
         if id.hasPrefix("sf_") { return descriptors["subtitleFont"] }
+        if id.hasPrefix("ss_") { return descriptors["subtitleSize"] }
         if id.hasPrefix("ai_") { return descriptors["appIcon"] }
         if id.hasPrefix("hh_") { return descriptors["homeHero"] }
         if id.hasPrefix("dr_") { return descriptors["detailRating"] }
@@ -274,6 +275,10 @@ enum SettingsDescriptorStore {
         "subtitleFont": SettingDescriptor(
             icon: "textformat",
             description: "The typeface for plain subtitles, also in the player's Subtitles menu. Fonts marked Download are fetched from Apple when chosen. Styled ASS subtitles keep their own."
+        ),
+        "subtitleSize": SettingDescriptor(
+            icon: "textformat.size",
+            description: "Makes subtitles larger or smaller than the caption style in Apple TV Settings, which stays the starting point at 100%. Also in the player's Subtitles menu. Works on styled (ASS) and picture (PGS) subtitles too."
         ),
         "subtitleBrightness": SettingDescriptor(
             icon: "sun.min",
@@ -754,6 +759,7 @@ enum SettingsDescriptorStore {
         case .dolbyVisionPicker: return ("4k.tv", .systemIndigo)
         case .subtitleModePicker: return ("captions.bubble", .systemYellow)
         case .subtitleFontPicker: return ("textformat", .systemYellow)
+        case .subtitleSizePicker: return ("textformat.size", .systemYellow)
         case .autoplayLimitPicker: return ("moon.zzz", .systemPurple)
         case .homeQualityPicker: return ("house.fill", .systemBlue)
         case .awayQualityPicker: return ("antenna.radiowaves.left.and.right", .systemBlue)

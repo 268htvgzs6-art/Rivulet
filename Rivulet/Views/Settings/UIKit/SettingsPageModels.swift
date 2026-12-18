@@ -247,6 +247,7 @@ enum SettingsContent {
         case .dolbyVisionPicker:      return dolbyVisionPicker
         case .subtitleModePicker:     return subtitleModePicker
         case .subtitleFontPicker:     return subtitleFontPicker
+        case .subtitleSizePicker:     return subtitleSizePicker
         case .autoplayLimitPicker:    return autoplayLimitPicker
         case .homeQualityPicker:      return qualityPicker(home: true)
         case .awayQualityPicker:      return qualityPicker(home: false)
@@ -393,6 +394,16 @@ enum SettingsContent {
         }
         return [row("sf_system", String(localized: "System"), nil)]
             + SubtitleAppearance.fontPickerEntries().map { row("sf_\($0.family)", SubtitleAppearance.fontLabel($0), $0.family) }
+    }
+
+    /// Subtitle Size (fork): 50% to 200% of the size the system caption style gives, in 10%
+    /// steps. Read by `CaptionAppearance.current()`; the player's Size stepper writes the same key.
+    private static var subtitleSizePicker: [SettingsRowItem] {
+        SubtitleAppearance.sizeOptions.map { option in
+            SettingsRowItem(id: "ss_\(Int((option * 100).rounded()))", verbatim: SubtitleAppearance.sizeLabel(option),
+                            kind: .option(isSelected: { SubtitleAppearance.isSizeSelected(option) },
+                                          select: { SubtitleAppearance.size = option }))
+        }
     }
 
     private static var autoplayLimitPicker: [SettingsRowItem] {
@@ -619,9 +630,13 @@ enum SettingsContent {
                             kind: .toggle(get: { TrackIntentStore.subtitleSDH },
                                           set: { TrackIntentStore.setSubtitles(sdh: $0) }),
                             isEnabled: subtitlesOn),
-            // Font for plain captions; brightness for every kind (plain, libass and picture).
+            // Font for plain captions; size and brightness for every kind (plain, libass and picture).
             SettingsRowItem(id: "subtitleFont", title: "Subtitle Font",
                             kind: .navigationValue(.subtitleFontPicker, value: { SubtitleAppearance.fontValueLabel })),
+            SettingsRowItem(id: "subtitleSize", title: "Subtitle Size",
+                            kind: .navigationValue(.subtitleSizePicker, value: {
+                                SubtitleAppearance.sizeLabel(SubtitleAppearance.size)
+                            })),
             SettingsRowItem(id: "subtitleBrightness", title: "Subtitle Brightness",
                             kind: .cycle(value: { SubtitleAppearance.brightnessLabel(SubtitleAppearance.brightness) },
                                          next: {
