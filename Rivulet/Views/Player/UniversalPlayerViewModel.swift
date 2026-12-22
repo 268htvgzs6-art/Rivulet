@@ -4493,10 +4493,10 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
         }
     }
 
-    /// - Parameter revealsControls: whether the seek should surface the
-    ///   transport chrome (the normal reveal-the-scrubber affordance). A marker
-    ///   skip taken while the chrome is hidden passes `false` so the jump
-    ///   doesn't pop the rail open.
+    /// - Parameter revealsControls: whether the landing settles the transport
+    ///   chrome (`settleControlsAfterJump`): paused, it surfaces; playing, it
+    ///   goes (fork). A marker skip taken while the chrome is hidden passes
+    ///   `false` so the jump doesn't pop the rail open.
     func seek(to time: TimeInterval, revealsControls: Bool = true, exact: Bool = false) async {
         invalidatePlexCompletion(at: time)
         reopenPlexTimeline(at: time)
@@ -4508,7 +4508,7 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
         diagnostics.noteSeek()
         await performSeek(to: time, exact: exact)
         stallTracker.noteSeekOrLoad(at: Date())
-        if revealsControls { showControlsTemporarily() }
+        if revealsControls { settleControlsAfterJump() }
     }
 
     private func performSeek(to time: TimeInterval, exact: Bool = false) async {
@@ -4904,12 +4904,14 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
         stopWheelScrubbingTimer()
         if isScrubbing {
             endReplayWindow(reason: "scrub")
-            await seek(to: scrubTime)
+            await seek(to: scrubTime, revealsControls: false)
             isScrubbing = false
             scrubSpeed = 0
             scrubStartTime = nil
             scrubThumbnail = nil
             cancelEngineThumbnail()
+            // Only now: a scrub keeps the controls, so they can't go before it ends.
+            settleControlsAfterJump()
         }
     }
 
@@ -5535,6 +5537,18 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
         }
     }
 
+    /// Where a jump lands (a scrub, a chapter, a time asked of Siri): playing on,
+    /// the controls go at once, as they do when playback resumes, instead of
+    /// sitting over the picture for 8 s (fork). Paused, they come up as before.
+    /// Goes by intent: the engine may still be buffering as the seek returns.
+    private func settleControlsAfterJump() {
+        if syncIntendsToPlay {
+            hideControlsForResume()
+        } else {
+            showControlsTemporarily()
+        }
+    }
+
     /// Enter transport-control focus mode. Called on every focus landing in the
     /// rail, so it also restarts the auto-hide timer.
     func enterControlsFocus() {
@@ -6034,7 +6048,7 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
             // ordinary seek, clamped just inside the media.
             // Preserve the chrome state across the skip: if the controls were
             // hidden (the pill owned focus), the jump must NOT pop the rail open;
-            // if they were already up, keep them up.
+            // if they were already up, the landing takes them down (fork).
             await seek(to: target, revealsControls: showControls, exact: true)
 
             // Hide button

@@ -513,8 +513,9 @@ private final class UniversalPlaybackInputTarget: PlaybackInputTarget {
         case .seekAbsolute(let time):
             guard vm.postVideoState == .hidden else { return }
             vm.endReplayWindow()
+            // While playing the picture stays clear; a paused jump shows the bar (fork).
+            if !vm.syncIntendsToPlay { vm.showControlsTemporarily() }
             Task { await vm.seek(to: time) }
-            vm.showControlsTemporarily()
 
         case .stepSeek, .jumpSeek:
             break
