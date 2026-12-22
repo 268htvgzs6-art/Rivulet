@@ -1,6 +1,12 @@
-## About this fork (1.7.0)
+## About this fork (1.7.1)
 
 This is a community fork of [l984-451/Rivulet](https://github.com/l984-451/Rivulet), based on Rivulet 1.3.1 (129). It is not affiliated with or endorsed by Rivulet's author, and the upstream repository remains the official app. Each change is its own commit, so it can be offered upstream on its own.
+
+Changes in 1.7.1:
+
+- Removed: deleting media from the server. The hold-Select menu no longer has Delete, and the requests behind it are gone from the code for Plex, Jellyfin and Emby; deleting a playlist (the list only) stays
+- Home, Live TV, person and title pages: a poster acts only on the title it shows; if the row changed underneath it, the row refreshes instead of opening or playing another title (upstream 381ab1bb and f5b999b7)
+- Player: a jump during playback (a scrub, a chapter, a time asked of Siri, Skip Intro with the bar up) no longer leaves the controls over the picture for 8 seconds; a paused jump still shows them (tvOS)
 
 Changes in 1.7.0:
 

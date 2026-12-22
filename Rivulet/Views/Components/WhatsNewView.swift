@@ -155,6 +155,12 @@ struct WhatsNewView: View {
     // MARK: - Changelog Data
 
     static let changelogs: [(version: String, features: [String])] = [
+        ("1.7.1 (154)", [
+            "> This is a community fork of Rivulet, not an official Rivulet release. Changes since 1.7.0 (153) are below.",
+            "Removed Delete: the app can no longer delete movies, shows or episodes from your server",
+            "A poster now only ever opens or plays the title it shows",
+            "Jumping to a new spot while a video plays no longer leaves the bar over the picture",
+        ]),
         ("1.7.0 (153)", [
             "> This is a community fork of Rivulet, not an official Rivulet release. 1.7.0 collects every change since 1.6.5; they are listed under 1.6.6 to 1.6.20 below.",
             "Same app as 1.6.20, released as 1.7.0",
