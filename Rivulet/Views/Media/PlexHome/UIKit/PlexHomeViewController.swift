@@ -6368,7 +6368,8 @@ final class PlexHomeViewController: UIViewController {
     /// Search's People row: the person's page; a title on it opens that title's detail.
     private func presentPersonPage(_ person: MediaPerson) {
         let page = PersonDetailViewController(person: person)
-        page.onSelectItem = { [weak self] item in self?.presentStandaloneExpandedDetail(item) }
+        // From the page: inside the search controller this page's own `presentedViewController` is nil (#958).
+        page.onSelectItem = { [weak self, weak page] item in self?.presentStandaloneExpandedDetail(item, from: page) }
         var top: UIViewController = self
         while let presented = top.presentedViewController { top = presented }
         top.present(page, animated: true)
@@ -6376,7 +6377,7 @@ final class PlexHomeViewController: UIViewController {
 
     /// Standalone expanded detail (mirror of PreviewCarouselViewController's
     /// presentStandaloneDetail, hoisted for the hero Info buttons).
-    private func presentStandaloneExpandedDetail(_ item: MediaItem) {
+    private func presentStandaloneExpandedDetail(_ item: MediaItem, from presenter: UIViewController? = nil) {
         let detail = PreviewCarouselViewController(
             items: [item],
             selectedIndex: 0,
@@ -6384,7 +6385,7 @@ final class PlexHomeViewController: UIViewController {
             sourceTarget: nil,
             standaloneDetail: true,
             onDismiss: { _ in })
-        var top: UIViewController = self
+        var top: UIViewController = presenter ?? self
         while let presented = top.presentedViewController { top = presented }
         top.present(detail, animated: true)
     }
