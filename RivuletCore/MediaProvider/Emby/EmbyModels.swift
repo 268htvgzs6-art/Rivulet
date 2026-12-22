@@ -124,7 +124,6 @@ nonisolated struct EmbyItem: Decodable, Sendable {
     let mediaType: String?
     let isFolder: Bool?
     let locationType: String?
-    let canDelete: Bool?
     let overview: String?
     let taglines: [String]?
     let productionYear: Int?
@@ -302,11 +301,6 @@ nonisolated struct EmbyMediaStream: Decodable, Sendable {
     let deliveryMethod: String?
     let deliveryUrl: String?
     let path: String?
-}
-
-/// `GET Items/{id}/DeleteInfo`: what a delete removes. A movie's is its whole folder.
-nonisolated struct EmbyDeleteInfo: Decodable, Sendable {
-    let paths: [String]?
 }
 
 // MARK: - Request bodies

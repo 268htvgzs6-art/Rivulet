@@ -25,8 +25,6 @@ struct MacActions {
     /// A trailer or extra from a title's page.
     var playExtra: (MediaItemDetail.Extra) -> Void = { _ in }
     var refreshMetadata: (MediaItem) -> Void = { _ in }
-    /// Asks, then deletes the item and its files from its server.
-    var delete: (MediaItem) -> Void = { _ in }
     /// `MediaItemRef.actionKey` of the item being prepared, for a spinner.
     var preparingID: String?
 
@@ -56,7 +54,6 @@ private struct MacActionHost: ViewModifier {
     @State private var failure: (title: String, message: String)?
     @State private var newPlaylistSeed: MediaItem?
     @State private var newPlaylistName = ""
-    @State private var pendingDelete: (item: MediaItem, message: String)?
 
     func body(content: Content) -> some View {
         content
@@ -98,9 +95,6 @@ private struct MacActionHost: ViewModifier {
                 refreshMetadata: { item in
                     run(String(localized: "Couldn't Refresh Metadata")) { try await browse.refreshMetadata(item) }
                 },
-                delete: { item in
-                    Task { pendingDelete = (item, await browse.deleteConfirmation(for: item)) }
-                },
                 preparingID: preparingID
             ))
             .alert("New Playlist", isPresented: Binding(get: { newPlaylistSeed != nil },
@@ -113,18 +107,6 @@ private struct MacActionHost: ViewModifier {
                     run(String(localized: "Couldn't Create Playlist")) { try await browse.createPlaylist(title: name, seededWith: item) }
                 }
             }
-            .alert(
-                pendingDelete.map { $0.item.deletePromptTitle } ?? "",
-                isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
-                presenting: pendingDelete,
-                actions: { pending in
-                    Button("Delete", role: .destructive) {
-                        run(String(localized: "Couldn't Delete")) { try await browse.delete(pending.item) }
-                    }
-                    Button("Cancel", role: .cancel) {}
-                },
-                message: { Text($0.message) }
-            )
             .alert(
                 failure?.title ?? "",
                 isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } }),
@@ -193,7 +175,6 @@ struct MacItemMenu: View {
     var showsWatchlist = true
     /// The title page has its own heart and passes false.
     var showsFavorite = true
-    var showsDelete = true
     @Environment(\.macActions) private var actions
     @EnvironmentObject private var browse: BrowseStore
     @ObservedObject private var watchlist = PlexWatchlistService.shared
@@ -264,11 +245,6 @@ struct MacItemMenu: View {
         if isTitle, browse.canRefreshMetadata(item) {
             Section {
                 Button("Refresh Metadata", systemImage: "arrow.clockwise") { actions.refreshMetadata(item) }
-            }
-        }
-        if showsDelete, browse.canDelete(item) {
-            Section {
-                Button("Delete", systemImage: "trash", role: .destructive) { actions.delete(item) }
             }
         }
     }

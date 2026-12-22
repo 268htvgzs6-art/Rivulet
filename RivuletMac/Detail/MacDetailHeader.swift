@@ -127,7 +127,7 @@ struct MacDetailHeader: View {
             }
             Menu {
                 // No Delete: the page would be left showing what it deleted.
-                MacItemMenu(item: item, showsPlay: false, showsWatchlist: false, showsFavorite: false, showsDelete: false)
+                MacItemMenu(item: item, showsPlay: false, showsWatchlist: false, showsFavorite: false)
             } label: {
                 Image(systemName: "ellipsis")
             }

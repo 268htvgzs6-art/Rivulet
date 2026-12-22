@@ -750,7 +750,6 @@ final class JellyfinProvider: MediaProvider, @unchecked Sendable {
     }
 
     /// Answered once per provider from the user's policy.
-    private let deletionAllowed = OSAllocatedUnfairLock<Bool?>(initialState: nil)
     private let downloadAllowed = OSAllocatedUnfairLock<Bool?>(initialState: nil)
 
     /// Administrators and users with downloading on. The server answers 403 to a download otherwise.
@@ -768,18 +767,6 @@ final class JellyfinProvider: MediaProvider, @unchecked Sendable {
     func downloadSource(for itemRef: MediaItemRef, sourceID: String?) async throws -> DownloadSource {
         DownloadSource(url: client.url("Items/\(sourceID ?? itemRef.itemID)/Download"),
                        headers: ["Authorization": client.authorization])
-    }
-
-    func canDeleteMedia() async -> Bool {
-        if let known = deletionAllowed.withLock({ $0 }) { return known }
-        guard let me: JFUserWithPolicy = try? await client.get("Users/Me") else { return false }
-        let answer = me.policy?.isAdministrator == true || me.policy?.enableContentDeletion == true
-        deletionAllowed.withLock { $0 = answer }
-        return answer
-    }
-
-    func deleteMedia(_ itemRef: MediaItemRef) async throws {
-        try await client.delete("Items/\(itemRef.itemID)")
     }
 
     func updateProgress(_ itemRef: MediaItemRef, position: TimeInterval) async throws {

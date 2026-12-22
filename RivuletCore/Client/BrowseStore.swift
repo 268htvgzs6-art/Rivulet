@@ -48,8 +48,6 @@ final class BrowseStore: ObservableObject {
     }
     /// Bumped on a server or profile switch; the tab stacks rebuild on it.
     @Published private(set) var sessionGeneration = 0
-    /// Providers where the account may delete media; asked once per session.
-    @Published private(set) var deletableProviders: Set<String> = []
     /// Providers where the account may save files for offline use; asked once per session.
     @Published private(set) var downloadableProviders: Set<String> = []
     private var downloadPermissions = DownloadPermissions()
@@ -216,7 +214,6 @@ final class BrowseStore: ObservableObject {
         checkedPermissions = []
         downloadPermissions.reset()
         downloadableProviders = []
-        deletableProviders = []
         refreshBlocked = []
         libraries = []
         photoLibraries = []
@@ -299,15 +296,11 @@ final class BrowseStore: ObservableObject {
 
     // MARK: - Permissions
 
-    /// Asks each provider not yet asked this session whether the account may delete or refresh there.
+    /// Asks each provider not yet asked this session whether the account may refresh there.
     private func loadPermissions(_ providers: [any MediaProvider]) async {
         for provider in providers where !checkedPermissions.contains(provider.id) {
             checkedPermissions.insert(provider.id)
             if await !provider.canRefreshMetadata() { refreshBlocked.insert(provider.id) }
-        }
-        // Delete is asked on every refresh until allowed; providers keep the answers servers gave (#561).
-        for provider in providers where !deletableProviders.contains(provider.id) {
-            if await provider.canDeleteMedia() { deletableProviders.insert(provider.id) }
         }
         // Download is asked until a server answers, so one failed read never hides it for the session.
         var asked = downloadPermissions
@@ -320,10 +313,6 @@ final class BrowseStore: ObservableObject {
     func canDownload(_ item: MediaItem) -> Bool {
         IOSDownloadGate.canDownload(item.ref)
             && (item.ref.plexRoute != nil || downloadableProviders.contains(item.ref.providerID))
-    }
-
-    func canDelete(_ item: MediaItem) -> Bool {
-        item.kind.plexType != nil && deletableProviders.contains(item.ref.providerID)
     }
 
     /// Refresh stays offered until a server says this account may not (Emby non-admins).
@@ -360,16 +349,6 @@ final class BrowseStore: ObservableObject {
     func refreshMetadata(_ item: MediaItem) async throws {
         try await provider(for: item.ref).refreshMetadata(item.ref)
         await watchStateDidChange()
-    }
-
-    func delete(_ item: MediaItem) async throws {
-        try await provider(for: item.ref).deleteMedia(item.ref)
-        await watchStateDidChange()
-    }
-
-    func deleteConfirmation(for item: MediaItem) async -> String {
-        guard let provider = registry.provider(for: item.ref.providerID) else { return "" }
-        return await provider.deleteConfirmation(for: item)
     }
 
     /// Without a request, from the ids a list carries: Plex's list of movies and shows.

@@ -426,7 +426,7 @@ private struct IOSPlexDetailHeader: View {
                 }
                 Menu {
                     // No Delete: the page would be left showing what it deleted.
-                    IOSPlexItemMenu(item: item, showsPlay: false, showsWatchlist: false, showsFavorite: false, showsDelete: false)
+                    IOSPlexItemMenu(item: item, showsPlay: false, showsWatchlist: false, showsFavorite: false)
                 } label: {
                     Image(systemName: "ellipsis").frame(width: 22, height: 22)
                 }

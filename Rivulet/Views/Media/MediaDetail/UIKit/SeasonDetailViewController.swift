@@ -624,8 +624,7 @@ enum EpisodeMenu {
                     guard let host else { return }
                     PlaylistMenus.presentAddToPlaylist(for: episode, from: host, sourceFrame: sourceFrame)
                 })
-            sections = await PlexHomeViewController.addingServerEntries(to: sections, for: episode,
-                                                                        provider: provider, from: host)
+            sections = await PlexHomeViewController.addingServerEntries(to: sections, for: episode, provider: provider)
             guard host.presentedViewController == nil else { return }
             // animated: false; the popup runs its own entrance from the thumb.
             host.present(TileMenuPopupViewController(sections: sections, sourceFrame: sourceFrame), animated: false)

@@ -189,16 +189,6 @@ protocol MediaProvider: Sendable, Identifiable {
     /// Saves a result next to the media. The server lists it as a new external stream shortly after.
     func downloadSubtitle(_ result: SubtitleSearchResult, for ref: MediaItemRef) async throws
 
-    // MARK: - Deletion
-
-    /// Whether this account may delete media from the server. Default: no.
-    func canDeleteMedia() async -> Bool
-    /// Deletes the item and its files from the server.
-    func deleteMedia(_ itemRef: MediaItemRef) async throws
-    /// What the delete confirmation says. Default: the files go. A server that removes more than
-    /// the item (Emby deletes a movie's whole folder) says so.
-    func deleteConfirmation(for item: MediaItem) async -> String
-
     // MARK: - Watchlist
     var supportsWatchlist: Bool { get }
     func isOnWatchlist(_ ref: MediaItemRef) async -> Bool
@@ -349,17 +339,6 @@ extension MediaProvider {
     func searchSubtitles(for ref: MediaItemRef, language: String) async throws -> [SubtitleSearchResult] { [] }
     func downloadSubtitle(_ result: SubtitleSearchResult, for ref: MediaItemRef) async throws {
         throw MediaProviderError.backendSpecific(underlying: "subtitle search not supported")
-    }
-    func canDeleteMedia() async -> Bool { false }
-    func deleteConfirmation(for item: MediaItem) async -> String { standardDeleteConfirmation(for: item) }
-    /// The default text, for an override that has nothing more to say about this item.
-    func standardDeleteConfirmation(for item: MediaItem) -> String {
-        item.kind == .show || item.kind == .season
-            ? String(localized: "Every episode's files will be deleted from \(displayName). This cannot be undone.")
-            : String(localized: "The files will be deleted from \(displayName). This cannot be undone.")
-    }
-    func deleteMedia(_ itemRef: MediaItemRef) async throws {
-        throw MediaProviderError.backendSpecific(underlying: "delete not supported")
     }
 
     var supportsPlaylists: Bool { false }

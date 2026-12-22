@@ -80,13 +80,6 @@ extension EmbyProvider {
         ])
     }
 
-    /// Administrators, users with deletion on, or users with deletion on for some folders.
-    /// Each item says for itself (`CanDelete`) whether this account may delete it.
-    func canDeleteMedia() async -> Bool {
-        let policy = await currentPolicy()
-        return policy.isAdministrator || policy.enableContentDeletion || !policy.enableContentDeletionFromFolders.isEmpty
-    }
-
     /// Administrators and users with downloading on. The server answers 403 to a download otherwise.
     func canDownloadMedia() async -> Bool {
         let policy = await currentPolicy()
@@ -98,25 +91,5 @@ extension EmbyProvider {
     func downloadSource(for itemRef: MediaItemRef, sourceID: String?) async throws -> DownloadSource {
         let version = sourceID.map { [URLQueryItem(name: "MediaSourceId", value: $0)] } ?? []
         return DownloadSource(url: client.authenticatedURL("Items/\(itemRef.itemID)/Download", version), headers: [:])
-    }
-
-    private static let videoExtensions: Set<String> = ["mkv", "mp4", "m4v", "avi", "mov", "ts", "m2ts", "wmv", "mpg", "mpeg", "iso", "webm", "flv", "vob", "3gp", "divx", "rmvb", "wtv", "ogv", "mts", "asf", "f4v"]
-
-    /// Deleting a movie deletes its whole folder (`DeleteInfo.Paths`, a folder name; an episode's is
-    /// its file), so a movie's confirmation names the folder. Anything else, or a failed read, keeps
-    /// the standard text.
-    func deleteConfirmation(for item: MediaItem) async -> String {
-        guard item.kind == .movie,
-              let info: EmbyDeleteInfo = try? await client.get("Items/\(item.ref.itemID)/DeleteInfo"),
-              info.paths?.count == 1, let folder = info.paths?.first?.split(whereSeparator: { "/\\".contains($0) }).last,
-              !Self.videoExtensions.contains(URL(fileURLWithPath: String(folder)).pathExtension.lowercased())
-        else { return standardDeleteConfirmation(for: item) }
-        return String(localized: "The folder \u{201C}\(String(folder))\u{201D} and everything in it will be deleted from \(displayName). This cannot be undone.")
-    }
-
-    func deleteMedia(_ itemRef: MediaItemRef) async throws {
-        let item: EmbyItem = try await client.get("\(itemsPath)/\(itemRef.itemID)")
-        guard item.canDelete == true else { throw MediaProviderError.unauthorized }
-        try await client.delete("Items/\(itemRef.itemID)")
     }
 }

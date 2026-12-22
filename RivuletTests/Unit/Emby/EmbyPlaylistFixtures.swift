@@ -5,7 +5,7 @@
 //  EmbyPlaylistFixtures.swift
 //  RivuletTests
 //
-//  Emby 4.10.2.0 playlist, user data and DeleteInfo responses, trimmed to the fields Rivulet decodes.
+//  Emby 4.10.2.0 playlist and user data responses, trimmed to the fields Rivulet decodes.
 //
 
 import Foundation
@@ -37,8 +37,4 @@ enum EmbyPlaylistFixtures {
 
     /// `PlayedItems` and `FavoriteItems` reply for a series after a native mark, 97 episodes.
     static let seriesPlayed = ##"{"UnplayedItemCount":0,"PlaybackPositionTicks":0,"PlayCount":0,"IsFavorite":false,"Played":true}"##
-
-    /// `Items/{id}/DeleteInfo` for a movie (its folder), an episode (its file) and a loose movie file.
-    static let movieDeleteInfo = ##"{"Paths":["/library/movies/Up (2009)"]}"##
-    static let fileDeleteInfo = ##"{"Paths":["/library/movies/Up (2009).mkv"]}"##
 }

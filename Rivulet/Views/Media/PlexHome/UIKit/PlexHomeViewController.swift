@@ -4686,7 +4686,7 @@ final class PlexHomeViewController: UIViewController {
             var sections = tileMenuSections(for: item, isContinueWatching: isContinueWatching,
                                             shelfLocation: shelfLocation, canRefreshMetadata: canRefresh)
             if let provider {
-                sections = await Self.addingServerEntries(to: sections, for: item, provider: provider, from: self)
+                sections = await Self.addingServerEntries(to: sections, for: item, provider: provider)
             }
             // A show shuffles every episode, beside Watch from Beginning.
             if item.kind == .show, provider != nil, !sections.isEmpty {
@@ -4703,11 +4703,11 @@ final class PlexHomeViewController: UIViewController {
         }
     }
 
-    /// Adds what the item's server offers: the watchlist beside the watched state, Delete last.
+    /// Adds what the item's server offers: the watchlist beside the watched state. Never a Delete:
+    /// the fork can't delete media from a server (fork).
     /// Shared with the episode menu on the show and season pages.
     static func addingServerEntries(to sections: [[TileMenuAction]], for item: MediaItem,
-                                    provider: any MediaProvider,
-                                    from presenter: UIViewController) async -> [[TileMenuAction]] {
+                                    provider: any MediaProvider) async -> [[TileMenuAction]] {
         let isTitle = switch item.kind {
         case .movie, .show, .season, .episode: true
         default: false
@@ -4727,9 +4727,6 @@ final class PlexHomeViewController: UIViewController {
         if FavoritesFeed.canFavorite(item) {
             let action = favoriteAction(for: item)
             if sections.count > 1 { sections[1].append(action) } else { sections.append([action]) }
-        }
-        if await provider.canDeleteMedia() {
-            sections.append([deleteAction(for: item, provider: provider, from: presenter)])
         }
         return sections
     }
@@ -4759,39 +4756,6 @@ final class PlexHomeViewController: UIViewController {
                 NotificationCenter.default.post(name: .plexDataNeedsRefresh, object: nil)
             }
         }
-    }
-
-    /// "Delete", behind a confirmation.
-    private static func deleteAction(for item: MediaItem, provider: any MediaProvider,
-                                     from presenter: UIViewController) -> TileMenuAction {
-        TileMenuAction(title: "Delete", systemImage: "trash", destructive: true) { [weak presenter] in
-            Task { @MainActor in
-                let message = await provider.deleteConfirmation(for: item)
-                guard let presenter else { return }
-                presentDeleteConfirmation(item, message: message, provider: provider, from: presenter)
-            }
-        }
-    }
-
-    private static func presentDeleteConfirmation(_ item: MediaItem, message: String, provider: any MediaProvider,
-                                                  from presenter: UIViewController) {
-        let alert = UIAlertController(title: item.deletePromptTitle, message: message,
-                                      preferredStyle: .alert)
-        alert.addAction(UIAlertAction(title: String(localized: "Delete"), style: .destructive) { [weak presenter] _ in
-            Task { @MainActor in
-                do {
-                    try await provider.deleteMedia(item.ref)
-                    NotificationCenter.default.post(name: .plexDataNeedsRefresh, object: nil)
-                } catch {
-                    let failed = UIAlertController(title: String(localized: "Couldn't Delete"), message: error.localizedDescription,
-                                                   preferredStyle: .alert)
-                    failed.addAction(UIAlertAction(title: String(localized: "OK"), style: .cancel))
-                    presenter?.present(failed, animated: true)
-                }
-            }
-        })
-        alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel))
-        presenter.present(alert, animated: true)
     }
 
     private func presentTileMenu(sections: [[TileMenuAction]]) {

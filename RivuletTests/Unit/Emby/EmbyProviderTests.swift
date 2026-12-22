@@ -598,7 +598,7 @@ final class EmbyProviderTests: XCTestCase {
         server.respond("/Users/\(uid)", body: EmbyLiveFixtures.userAdmin4_10_2)
         let p = provider()
         let first = await p.canRefreshMetadata()
-        let second = await p.canDeleteMedia()
+        let second = await p.canDownloadMedia()
         XCTAssertTrue(first)
         XCTAssertTrue(second)
         XCTAssertEqual(server.requests.count, 1)
@@ -633,33 +633,6 @@ final class EmbyProviderTests: XCTestCase {
             XCTFail("the server accepts a non-admin refresh silently, so the client must refuse")
         } catch {
             XCTAssertFalse(paths().contains("/Items/166/Refresh"))
-        }
-    }
-
-    func test_canDeleteMedia_policyMatrix() async {
-        var admin = EmbySession.Policy(); admin.isAdministrator = true
-        var deleter = EmbySession.Policy(); deleter.enableContentDeletion = true
-        var folders = EmbySession.Policy(); folders.enableContentDeletionFromFolders = ["3"]
-        let results = [await provider(policy: admin).canDeleteMedia(), await provider(policy: deleter).canDeleteMedia(),
-                       await provider(policy: folders).canDeleteMedia(), await provider().canDeleteMedia()]
-        XCTAssertEqual(results, [true, true, true, false])
-    }
-
-    /// The DELETE itself was never run against real media.
-    func test_deleteMedia_needsThePerItemCanDelete_unverified() async throws {
-        server.respond("\(items)/166", body: EmbyBrowseFixtures.movieDetail)
-        server.respond("/Items/166", method: "DELETE", status: 204)
-        try await provider().deleteMedia(ref("166"))
-        XCTAssertEqual(server.requests.last?.httpMethod, "DELETE")
-
-        server.reset()
-        server.respond("\(items)/166", body: EmbyBrowseFixtures.movieDetail.replacingOccurrences(of: #""CanDelete":true"#, with: #""CanDelete":false"#))
-        server.respond("/Items/166", method: "DELETE", status: 204)
-        do {
-            try await provider().deleteMedia(ref("166"))
-            XCTFail("CanDelete is false for this item")
-        } catch {
-            XCTAssertNil(server.requests.first { $0.httpMethod == "DELETE" })
         }
     }
 
