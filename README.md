@@ -12,6 +12,16 @@ Changes in 1.7.2:
 - Season page: each episode's length, date and story beside its picture (tvOS)
 - Self-installed copies: Home says from two days before when the app stops opening, and Settings > About always does, read from the app's own signing profile (tvOS)
 
+Also in 1.7.2, from upstream 1.4.0 to 1.4.2 (notes in brackets are this fork's):
+
+- Home: Continue Watching is fetched on its own and shown before Top Shelf is rebuilt, when the player closes, when the sidebar opens and every 30 seconds; Remove, and Mark as Watched on a movie, take the card away at once (here the full refresh after playback keeps its two seconds, for the banner's Resume)
+- Home: the banner drops deleted and watched titles (here also when the outside lookups are off)
+- Plex: a title opens when its file check waits on a sleeping drive; a profile token the server refuses never replaces a working one; collections load from older servers
+- Search: a title on a person's page opens
+- Continue Watching: the show's name is checked against its artwork when preloading, and signs in the picture no longer count as the title
+- Player: the plain-URL transcode retry keeps your place, and a file the server can't find is reported as missing
+- Generated subtitles: a faster start, and words the content filter mutes are masked
+
 Changes in 1.7.1:
 
 - Removed: deleting media from the server. The hold-Select menu no longer has Delete, and the requests behind it are gone from the code for Plex, Jellyfin and Emby; deleting a playlist (the list only) stays

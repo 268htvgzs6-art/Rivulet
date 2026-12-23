@@ -155,7 +155,7 @@ struct WhatsNewView: View {
     // MARK: - Changelog Data
 
     static let changelogs: [(version: String, features: [String])] = [
-        ("1.7.2 (155)", [
+        ("1.7.2 (156)", [
             "> This is a community fork of Rivulet, not an official Rivulet release. Changes since 1.7.1 (154) are below.",
             "Audio and subtitles you pick while watching are remembered for that show or movie, and no longer change your Settings",
             "English subtitles show when your language is missing",
@@ -166,6 +166,14 @@ struct WhatsNewView: View {
             "Skip Intro no longer goes missing after Skip Recap, and the skip countdown waits while paused",
             "Subtitle fonts you downloaded are remembered",
             "Settings > About shows how long this copy keeps working, and Home says so two days before the end",
+            "Continue Watching catches up sooner after you watch something, and a movie you mark as watched leaves the row at once",
+            "The Home banner drops titles you watched or deleted",
+            "A title opens even when the drive it is on is asleep",
+            "Titles on an actor's page open when you came from Search",
+            "Continue Watching no longer shows a title twice when the picture already has it",
+            "A profile the server refuses no longer leaves Home empty",
+            "Video that restarts after a failed start keeps your place, and a missing file says so",
+            "Generated subtitles load faster and hide the words your content filter mutes",
         ]),
         ("1.7.1 (154)", [
             "> This is a community fork of Rivulet, not an official Rivulet release. Changes since 1.7.0 (153) are below.",
