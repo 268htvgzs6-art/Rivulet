@@ -52,17 +52,17 @@ final class RestrictedProfileGatingTests: XCTestCase {
     func test_restrictedProfile_losesOwnerOnlyRows_andKeepsTheRest() {
         manager.selectedUser = PlexHomeUser(id: 2, uuid: "kid", title: "Kid", restricted: true)
         XCTAssertTrue(manager.isRestrictedProfile)
-        let root = rowIDs(.root), liveTV = rowIDs(.liveTV), playback = rowIDs(.playback), appearance = rowIDs(.appearance)
+        let root = rowIDs(.root), liveTV = rowIDs(.liveTV), quality = rowIDs(.qualityFiltering), appearance = rowIDs(.appearance)
         XCTAssertFalse(root.contains("cat_servers"))
         XCTAssertFalse(liveTV.contains("liveTVSources"))
-        XCTAssertFalse(playback.contains("cat_contentFilter"))
+        XCTAssertFalse(quality.contains("cat_contentFilter"))
         XCTAssertFalse(appearance.contains("profilePickerOnLaunch"))
         XCTAssertTrue(root.contains("cat_playback"))
 
         manager.selectedUser = PlexHomeUser(id: 1, uuid: "owner", title: "Owner", admin: true)
         XCTAssertFalse(manager.isRestrictedProfile)
         XCTAssertTrue(rowIDs(.root).contains("cat_servers"))
-        XCTAssertTrue(rowIDs(.playback).contains("cat_contentFilter"))
+        XCTAssertTrue(rowIDs(.qualityFiltering).contains("cat_contentFilter"))
     }
 
     func test_restriction_outlivesAnUnloadedHomeUserList() {

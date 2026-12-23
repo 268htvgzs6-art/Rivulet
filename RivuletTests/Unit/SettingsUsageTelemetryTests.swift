@@ -9,7 +9,7 @@ final class SettingsUsageTelemetryTests: XCTestCase {
 
     func test_snapshot_keysPreferenceRowsByPage() {
         let snapshot = SettingsUsageTelemetry.snapshot()
-        XCTAssertNotNil(snapshot["playback.upscaleLowResolution"])
+        XCTAssertNotNil(snapshot["pictureSound.upscaleLowResolution"])
         XCTAssertNotNil(snapshot["sidebar.showDiscoverTab"])
         XCTAssertNotNil(snapshot["liveTV.defaultLayout"])
     }

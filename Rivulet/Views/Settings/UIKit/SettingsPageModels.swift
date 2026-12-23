@@ -216,6 +216,7 @@ enum SettingsContent {
         case .root:        return root
         case .appearance:  return appearance
         case .playback:    return playback
+        case .audioSubtitles, .pictureSound, .skippingAutoplay, .qualityFiltering: return playbackRows(for: page)
         case .liveTV:      return liveTV
         case .photos:      return photos
         case .music:       return music
@@ -611,7 +612,41 @@ enum SettingsContent {
 
     // MARK: Playback
 
+    /// Playback's groups by the page that holds them (fork): one list of about 28 rows was too long.
+    /// A group named on no page stays on Playback itself.
+    private static let playbackPages: [(page: SettingsPage, groups: Set<String>)] = [
+        (.audioSubtitles, ["hdr_Audio & Subtitles"]),
+        (.pictureSound, ["hdr_Picture & Sound"]),
+        (.skippingAutoplay, ["hdr_Remote", "hdr_Skip Buttons", "hdr_Autoplay"]),
+        (.qualityFiltering, ["hdr_Streaming Quality", "hdr_Filtering"]),
+    ]
+
     private static var playback: [SettingsRowItem] {
+        let moved = playbackPages.reduce(into: Set<String>()) { $0.formUnion($1.groups) }
+        return [
+            SettingsRowItem(id: "cat_audioSubtitles", title: "Audio & Subtitles", kind: .navigation(.audioSubtitles)),
+            SettingsRowItem(id: "cat_pictureSound", title: "Picture & Sound", kind: .navigation(.pictureSound)),
+            SettingsRowItem(id: "cat_skippingAutoplay", title: "Skipping & Autoplay", kind: .navigation(.skippingAutoplay)),
+            SettingsRowItem(id: "cat_qualityFiltering", title: "Quality & Filtering", kind: .navigation(.qualityFiltering)),
+        ] + playbackRows { !moved.contains($0) }
+    }
+
+    /// One of Playback's pages. A page of one group needs no caption: its title says the same.
+    private static func playbackRows(for page: SettingsPage) -> [SettingsRowItem] {
+        let groups = playbackPages.first { $0.page == page }?.groups ?? []
+        let rows = playbackRows { groups.contains($0) }
+        return groups.count == 1 ? rows.filter { !$0.isHeader } : rows
+    }
+
+    private static func playbackRows(inGroup matches: (String) -> Bool) -> [SettingsRowItem] {
+        var group = ""
+        return allPlaybackRows.filter { row in
+            if row.isHeader { group = row.id }
+            return matches(group)
+        }
+    }
+
+    private static var allPlaybackRows: [SettingsRowItem] {
         let subtitlesOn = { SubtitleMode.current != .off }
         // Grouped under headers whose titles the rows then drop ("Intro" under AUTO-SKIP).
         return [

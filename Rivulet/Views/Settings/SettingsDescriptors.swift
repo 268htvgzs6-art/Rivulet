@@ -72,6 +72,22 @@ enum SettingsDescriptorStore {
             icon: "play.fill",
             description: "How videos play: language, subtitles, quality, skip buttons and what plays next."
         ),
+        "cat_audioSubtitles": SettingDescriptor(
+            icon: "captions.bubble",
+            description: "The language you hear, when subtitles show, and how they look."
+        ),
+        "cat_pictureSound": SettingDescriptor(
+            icon: "4k.tv",
+            description: "Dolby Vision, sharper low-resolution video, and sound for your speakers."
+        ),
+        "cat_skippingAutoplay": SettingDescriptor(
+            icon: "forward.end.alt",
+            description: "How far the remote skips, the skip buttons for intros, ads and recaps, and what plays next."
+        ),
+        "cat_qualityFiltering": SettingDescriptor(
+            icon: "slider.horizontal.3",
+            description: "Streaming quality at home and away, and the filter for language and scenes."
+        ),
         "cat_liveTV": SettingDescriptor(
             icon: "tv.fill",
             description: "Add Live TV sources, order your favorite channels and choose how Live TV looks."
@@ -764,6 +780,10 @@ enum SettingsDescriptorStore {
         case .root: return ("gearshape.fill", .systemGray)
         case .appearance: return ("paintbrush.fill", .systemPurple)
         case .playback: return ("play.fill", .systemBlue)
+        case .audioSubtitles: return ("captions.bubble", .systemYellow)
+        case .pictureSound: return ("4k.tv", .systemIndigo)
+        case .skippingAutoplay: return ("forward.end.alt", .systemPurple)
+        case .qualityFiltering: return ("slider.horizontal.3", .systemBlue)
         case .music: return ("music.note", .systemPink)
         case .liveTV: return ("tv.fill", .systemGreen)
         case .photos: return ("photo.on.rectangle", .systemYellow)

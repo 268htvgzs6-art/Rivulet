@@ -71,6 +71,21 @@ final class SettingsSectionHeaderTests: XCTestCase {
                        "root should no longer offer the profiles page")
     }
 
+    /// Playback is split into pages (fork): every row must still be on exactly one of them.
+    func test_playbackPages_holdEveryRowOnce() {
+        let pages: [SettingsPage] = [.audioSubtitles, .pictureSound, .skippingAutoplay, .qualityFiltering]
+        let playback = SettingsContent.rows(for: .playback).map(\.id)
+        let ids = (playback + pages.flatMap { SettingsContent.rows(for: $0).map(\.id) })
+        XCTAssertEqual(ids.count, Set(ids).count)
+        XCTAssertEqual(Array(playback.prefix(5)), ["cat_audioSubtitles", "cat_pictureSound", "cat_skippingAutoplay",
+                                                   "cat_qualityFiltering", "hdr_Continue Watching"])
+        for id in ["audioLanguage", "subtitleSize", "upscaleLowResolution", "skipLength", "autoSkipIntro",
+                   "autoplayLimit", "homeStreamingQuality", "cat_contentFilter", "instantResume", "pauseScreen"] {
+            XCTAssertTrue(ids.contains(id), "\(id) lost its page")
+        }
+        for page in pages { XCTAssertFalse(SettingsContent.rows(for: page).isEmpty, "\(page)") }
+    }
+
     func test_triviaSpoilerRow_isGone() {
         XCTAssertFalse(appearance.contains { $0.id == "hideTriviaSpoilers" })
         XCTAssertNil(SettingsDescriptorStore.descriptor(for: "hideTriviaSpoilers"))

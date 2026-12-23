@@ -114,7 +114,7 @@ final class SettingsPageViewController: UIViewController, SidebarTabReselecting 
         SettingsContent.prepareAsync(for: page) { [weak self] in self?.reloadRows() }
 
         // The speech model's download progress updates in place (Content Filtering, Generated Subtitles).
-        if page == .contentFilter || page == .playback {
+        if page == .contentFilter || page == .audioSubtitles {
             speechModelState = SpeechModelStore.shared.$state
                 .dropFirst()
                 .throttle(for: .milliseconds(250), scheduler: DispatchQueue.main, latest: true)
@@ -123,7 +123,7 @@ final class SettingsPageViewController: UIViewController, SidebarTabReselecting 
 
         // The Subtitle Font value follows a background font download; on the font list itself
         // the rows' labels do (they are part of the rows, so the rows are rebuilt).
-        if page == .playback || page == .subtitleFontPicker {
+        if page == .audioSubtitles || page == .subtitleFontPicker {
             subtitleFontUpdates = NotificationCenter.default.publisher(for: SubtitleAppearance.fontCatalogDidChange)
                 .throttle(for: .milliseconds(250), scheduler: DispatchQueue.main, latest: true)
                 .sink { [weak self] _ in

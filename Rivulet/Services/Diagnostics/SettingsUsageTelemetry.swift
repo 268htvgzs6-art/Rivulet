@@ -10,7 +10,8 @@ import Sentry
 
 @MainActor
 enum SettingsUsageTelemetry {
-    static let pages: [SettingsPage] = [.appearance, .playback, .contentFilter, .liveTV]
+    static let pages: [SettingsPage] = [.appearance, .playback, .audioSubtitles, .pictureSound, .skippingAutoplay,
+                                        .qualityFiltering, .contentFilter, .liveTV]
     private static let lastSentKey = "settingsSnapshotLastSent"
 
     static func sendIfDue(now: Date = Date()) {
