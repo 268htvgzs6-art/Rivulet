@@ -17,6 +17,7 @@ nonisolated enum SubtitleAppearance {
 
     /// Family name as CoreText reports it ("Geeza Pro", ".SF Arabic"). Empty or absent = System.
     static let fontFamilyKey = "subtitleFontFamily"
+    static let downloadedFontsKey = "subtitleFontsDownloaded"
     /// Double in 0.4...1.0; absent = 1.0.
     static let brightnessKey = "subtitleBrightness"
     /// Double in 0.5...2.0, a multiple of the system caption size; absent = 1.0 (fork).
@@ -262,7 +263,7 @@ nonisolated enum SubtitleAppearance {
     static var fontValueLabel: String {
         guard let stored = fontFamily else { return String(localized: "System") }
         if let family = resolvedFamily(stored) { return displayName(family) }
-        return fontLabel(FontEntry(family: stored, availability: .downloadable), state: fontDownloadState(stored))
+        return fontLabel(FontEntry(family: stored, availability: downloadAvailability(stored)), state: fontDownloadState(stored))
     }
 
     /// At launch, off the main thread: lists the installed Arabic families once, so the first
@@ -288,7 +289,8 @@ nonisolated enum SubtitleAppearance {
 // Nothing is bundled, and nothing is stored beyond the chosen family name.
 nonisolated extension SubtitleAppearance {
 
-    enum FontAvailability: Equatable, Sendable { case installed, downloadable }
+    /// `.downloaded`: fetched on an earlier launch. The OS keeps the file, so a pick only loads it again (fork).
+    enum FontAvailability: Equatable, Sendable { case installed, downloaded, downloadable }
 
     struct FontEntry: Equatable, Sendable {
         let family: String
@@ -301,8 +303,8 @@ nonisolated extension SubtitleAppearance {
     static let fontCatalogDidChange = Notification.Name("SubtitleAppearance.fontCatalogDidChange")
 
     /// Apple's Arabic families that are not on Apple TV but are offered as downloadable system
-    /// fonts on Apple's other platforms. Listed even when the catalog query confirms none of them;
-    /// a failed download hides the unconfirmed ones for the session. Each is spelled the way its
+    /// fonts on Apple's other platforms. Listed even when the catalog query confirms none of them.
+    /// Each is spelled the way its
     /// font file and the catalog spell it ("KufiStandardGK", not "Kufi Standard GK"): a pick made
     /// before the catalog answers is saved as written, and CoreText loads only that spelling.
     static let appleDownloadableArabicFamilies = [
@@ -360,12 +362,28 @@ nonisolated extension SubtitleAppearance {
 
     /// The downloadable part of the picker. Until the catalog has loaded (or if it never does)
     /// that is every Apple family not installed, so the list never shrinks to the installed ones;
-    /// once loaded, the catalog's families plus the unconfirmed Apple ones. After a failed
-    /// download of an unconfirmed family, only catalog-confirmed families stay.
+    /// once loaded, the catalog's families plus the unconfirmed Apple ones. A failed download takes
+    /// none of them away: that font alone says so in its row and can be tried again (fork).
     static func downloadableFamilies(installed: [String], catalogLoaded: Bool, catalogFamilies: [String],
-                                     unconfirmed: [String], unconfirmedFailed: Bool) -> [String] {
-        guard catalogLoaded else { return unconfirmedFailed ? [] : fallbackDownloadableFamilies(installed: installed) }
-        return catalogFamilies + (unconfirmedFailed ? [] : unconfirmed)
+                                     unconfirmed: [String]) -> [String] {
+        guard catalogLoaded else { return fallbackDownloadableFamilies(installed: installed) }
+        return catalogFamilies + unconfirmed
+    }
+
+    /// Fonts fetched on an earlier launch, by family (fork). They are not loaded into a new process
+    /// until picked, so without this the list offered to download them again.
+    static var downloadedFamilies: [String] {
+        get { UserDefaults.standard.stringArray(forKey: downloadedFontsKey) ?? [] }
+        set { UserDefaults.standard.set(newValue, forKey: downloadedFontsKey) }
+    }
+
+    static func remember(downloaded: Bool, family: String) {
+        let others = downloadedFamilies.filter { normalized($0) != normalized(family) }
+        downloadedFamilies = downloaded ? others + [family] : others
+    }
+
+    static func downloadAvailability(_ family: String) -> FontAvailability {
+        downloadedFamilies.contains { normalized($0) == normalized(family) } ? .downloaded : .downloadable
     }
 
     /// What a download asks CoreText for: the catalog's faces when it listed some, otherwise the
@@ -385,8 +403,9 @@ nonisolated extension SubtitleAppearance {
     /// A picker row's text: an installed font by name, a downloadable one with its state.
     static func fontLabel(_ entry: FontEntry, state: FontDownloadState) -> String {
         let name = displayName(entry.family)
-        guard entry.availability == .downloadable else { return name }
+        guard entry.availability != .installed else { return name }
         switch state {
+        case .idle where entry.availability == .downloaded: return name
         case .idle: return String(localized: "\(name) (Download)")
         case .waiting: return String(localized: "\(name) (Waiting…)")
         case .downloading(let percent): return String(localized: "\(name) (Downloading \(percent)%)")
@@ -406,7 +425,6 @@ nonisolated extension SubtitleAppearance {
         var catalogFaces: [String: [String]] = [:]
         /// Apple families the catalog did not confirm, listed on trust.
         var unconfirmed: [String] = []
-        var unconfirmedFailed = false
         /// Families downloaded and activated in this process.
         var activated: [String] = []
         var states: [String: FontDownloadState] = [:]
@@ -435,12 +453,14 @@ nonisolated extension SubtitleAppearance {
         let installed = availableArabicFamilies
         var downloadable = downloadableFamilies(
             installed: installed, catalogLoaded: state.catalogLoaded, catalogFamilies: state.catalogFamilies,
-            unconfirmed: state.unconfirmed, unconfirmedFailed: state.unconfirmedFailed)
+            unconfirmed: state.unconfirmed)
         downloadable += state.activated
         if let stored = fontFamily, resolvedFamily(stored) == nil { downloadable.append(stored) }
         let activated = Set(state.activated.map(normalized))
         return fontEntries(installed: installed, downloadable: stableDownloadOrder(downloadable)).map { entry in
-            activated.contains(normalized(entry.family)) ? FontEntry(family: entry.family, availability: .installed) : entry
+            if activated.contains(normalized(entry.family)) { return FontEntry(family: entry.family, availability: .installed) }
+            guard entry.availability == .downloadable else { return entry }
+            return FontEntry(family: entry.family, availability: downloadAvailability(entry.family))
         }
     }
 
@@ -464,7 +484,7 @@ nonisolated extension SubtitleAppearance {
     static func pickerLabels(for families: [String]) -> [String] {
         let current = Dictionary(fontPickerEntries().map { (normalized($0.family), $0) }, uniquingKeysWith: { first, _ in first })
         return families.map { family in
-            fontLabel(current[normalized(family)] ?? FontEntry(family: family, availability: .downloadable))
+            fontLabel(current[normalized(family)] ?? FontEntry(family: family, availability: downloadAvailability(family)))
         }
     }
 
@@ -661,13 +681,6 @@ nonisolated extension SubtitleAppearance {
         return outcome.current
     }
 
-    /// An Apple family the catalog did not confirm (all of them until it loads): a failed download
-    /// of one hides the unconfirmed families for the session.
-    private static func isUnconfirmedFamily(_ key: String, in state: FontCatalogState) -> Bool {
-        appleDownloadableArabicFamilies.contains { normalized($0) == key }
-            && !state.catalogFamilies.contains { normalized($0) == key }
-    }
-
     private enum WatchdogVerdict: Sendable { case stale, rearm, timedOut }
 
     /// After `fontDownloadTimeout`, a still-running attempt with no progress in that window is
@@ -685,7 +698,6 @@ nonisolated extension SubtitleAppearance {
                 state.attempts[key] = nil
                 state.progressed[key] = nil
                 state.states[key] = .failed
-                if isUnconfirmedFamily(key, in: state) { state.unconfirmedFailed = true }
                 return .timedOut
             }
             switch verdict {
@@ -715,11 +727,11 @@ nonisolated extension SubtitleAppearance {
                 if !state.activated.contains(where: { normalized($0) == key }) { state.activated.append(loaded) }
             } else {
                 state.states[key] = .failed
-                if isUnconfirmedFamily(key, in: state) { state.unconfirmedFailed = true }
             }
             return true
         }
         guard current else { return false }
+        remember(downloaded: loaded != nil, family: loaded ?? family)
         DiagLog.notice(.playback, "Subtitle font download \(loaded != nil ? "ready" : "failed") family=\(family) attempt=\(attempt)")
         DispatchQueue.main.async {
             if loaded != nil, let stored = fontFamily, normalized(stored) == key { notifyChanged() }

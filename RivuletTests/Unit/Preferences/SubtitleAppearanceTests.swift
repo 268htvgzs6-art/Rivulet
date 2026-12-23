@@ -188,17 +188,29 @@ final class SubtitleAppearanceTests: XCTestCase {
     func test_downloadableFamilies_beforeCatalog_listsAppleFamiliesNotInstalled() {
         let installed = ["Geeza Pro", ".SF Arabic", "al nile"]
         let fallback = SubtitleAppearance.downloadableFamilies(
-            installed: installed, catalogLoaded: false, catalogFamilies: [], unconfirmed: [], unconfirmedFailed: false)
+            installed: installed, catalogLoaded: false, catalogFamilies: [], unconfirmed: [])
         XCTAssertEqual(fallback, SubtitleAppearance.appleDownloadableArabicFamilies.filter { $0 != "Al Nile" })
         XCTAssertEqual(SubtitleAppearance.fallbackDownloadableFamilies(installed: installed), fallback)
         let loaded = SubtitleAppearance.downloadableFamilies(
-            installed: installed, catalogLoaded: true, catalogFamilies: ["Muna"], unconfirmed: ["Farah"],
-            unconfirmedFailed: false)
+            installed: installed, catalogLoaded: true, catalogFamilies: ["Muna"], unconfirmed: ["Farah"])
         XCTAssertEqual(loaded, ["Muna", "Farah"])
-        let afterFailure = SubtitleAppearance.downloadableFamilies(
-            installed: installed, catalogLoaded: true, catalogFamilies: ["Muna"], unconfirmed: ["Farah"],
-            unconfirmedFailed: true)
-        XCTAssertEqual(afterFailure, ["Muna"])
+    }
+
+    /// A font fetched on an earlier launch does not offer its download again (fork).
+    func test_downloadedFont_isRememberedByName() {
+        let before = SubtitleAppearance.downloadedFamilies
+        defer { SubtitleAppearance.downloadedFamilies = before }
+        SubtitleAppearance.downloadedFamilies = []
+        XCTAssertEqual(SubtitleAppearance.downloadAvailability("Al Nile"), .downloadable)
+        SubtitleAppearance.remember(downloaded: true, family: "Al Nile")
+        SubtitleAppearance.remember(downloaded: true, family: "AlNile")
+        XCTAssertEqual(SubtitleAppearance.downloadedFamilies, ["AlNile"])
+        XCTAssertEqual(SubtitleAppearance.downloadAvailability("al nile"), .downloaded)
+        let entry = SubtitleAppearance.FontEntry(family: "Al Nile", availability: .downloaded)
+        XCTAssertEqual(SubtitleAppearance.fontLabel(entry, state: .idle), "Al Nile")
+        XCTAssertNotEqual(SubtitleAppearance.fontLabel(entry, state: .failed), "Al Nile")
+        SubtitleAppearance.remember(downloaded: false, family: "Al Nile")
+        XCTAssertEqual(SubtitleAppearance.downloadAvailability("Al Nile"), .downloadable)
     }
 
     /// With no catalog faces, a download names the family's PostScript faces and each spelling.
