@@ -3,7 +3,8 @@
 
 //  An episode (or trailer) card: thumbnail with duration, progress and watched overlays.
 //  On a show or season page an episode is one focus stop that plays, with "E3 · Title" over a
-//  scrim inside the artwork; Search's tile keeps the description block under the thumb.
+//  scrim inside the artwork; Search's tile keeps the description block under the thumb. The season
+//  page also puts length, date and story beside the artwork as plain text, never a stop (fork).
 
 import UIKit
 import TVUIKit
@@ -282,7 +283,11 @@ final class EpisodeCell: UIView {
         summaryLabel.translatesAutoresizingMaskIntoConstraints = false
         summaryLabel.font = .systemFont(ofSize: 21, weight: .medium)
         summaryLabel.textColor = UIColor.white.withAlphaComponent(0.7)
-        summaryLabel.numberOfLines = layout == .sideBySide ? 3 : 2
+        summaryLabel.numberOfLines = layout == .sideBySide ? 5 : 2
+        if layout == .sideBySide {
+            episodeLabel.font = .systemFont(ofSize: 21, weight: .semibold)
+            summaryLabel.font = .systemFont(ofSize: 24, weight: .medium)
+        }
         descriptionBlock.addSubview(summaryLabel)
 
         footerRow.translatesAutoresizingMaskIntoConstraints = false
@@ -395,7 +400,9 @@ final class EpisodeCell: UIView {
                                                         constant: -12),
             overlayTitleLabel.centerYAnchor.constraint(equalTo: watchedGlyph.centerYAnchor),
 
-            descriptionBlock.trailingAnchor.constraint(equalTo: trailingAnchor),
+            // Side by side the cell runs to the screen's edge; its text keeps the page's margin.
+            descriptionBlock.trailingAnchor.constraint(
+                equalTo: trailingAnchor, constant: layout == .sideBySide ? -MediaRowMetrics.rowLeading : 0),
             // Block HUGS its content (top-aligned): short descriptions sit right
             // under the title instead of vertical-centering in a fixed box.
             episodeLabel.topAnchor.constraint(equalTo: descriptionBlock.topAnchor, constant: 12),
@@ -433,12 +440,21 @@ final class EpisodeCell: UIView {
         splitFocus = !titleInArtwork
         descriptionBlock.isFocusEligible = false
         descriptionBlock.isAlwaysFocusable = !titleInArtwork && layout == .sideBySide
-        descriptionBlock.isHidden = titleInArtwork
+        let textBeside = titleInArtwork && layout == .sideBySide
+        descriptionBlock.isHidden = titleInArtwork && !textBeside
         trailerScrim.isHidden = !titleInArtwork
         overlayTitleLabel.isHidden = !titleInArtwork
         overlayTitleLabel.text = titleInArtwork ? Self.overlayTitle(for: episode) : nil
         thumbnailCard.accessibilityLabel = overlayTitleLabel.text
-        if titleInArtwork {
+        if textBeside {
+            episodeLabel.text = [episode.durationFormatted, Self.displayDate(for: episode)]
+                .compactMap { $0 }.joined(separator: " · ")
+            titleLabel.text = nil
+            summaryLabel.text = episode.overview
+            summaryLabel.isHidden = (episode.overview ?? "").isEmpty
+            dateLabel.isHidden = true
+            ratingBadge.isHidden = true
+        } else if titleInArtwork {
             // The block is hidden: leave it empty, so nothing is formatted or measured for it.
             episodeLabel.text = nil
             titleLabel.text = nil
@@ -610,7 +626,8 @@ final class EpisodeCell: UIView {
     private func updateDescriptionGlass(_ coordinator: UIFocusAnimationCoordinator?) {
         let apply = { [self] in
             // A hidden block (in-card title, trailer) shows no glass: don't build the effect.
-            if descriptionBlock.isHidden {
+            // Nor does the season page's plain text (fork).
+            if descriptionBlock.isHidden || layout == .sideBySide {
                 descriptionGlass.backgroundColor = .clear
                 descriptionGlass.effect = nil
                 return
