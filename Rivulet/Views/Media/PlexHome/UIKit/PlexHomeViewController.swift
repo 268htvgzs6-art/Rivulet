@@ -623,6 +623,8 @@ final class PlexHomeViewController: UIViewController {
     /// Transient toast for watchlist-write errors. Bottom-anchored, fades
     /// in when `watchlistService.transientWriteError` becomes non-nil.
     private var watchlistToast: WatchlistToastView!
+    /// Home only: says when this copy is about to stop opening (fork).
+    private var signingNotice: SigningNoticeLabel?
 
     private var sectionsSnapshot: [HomeSectionData] = []
 
@@ -817,6 +819,7 @@ final class PlexHomeViewController: UIViewController {
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+        signingNotice?.place(in: collectionView.bounds.width)
         // Diagnostic only — the embedded orthogonal scrollers are NOT
         // configured or driven in any way (the layout owns them and reverts
         // external writes; the shelf margin lives in the section contentInsets
@@ -3064,6 +3067,11 @@ final class PlexHomeViewController: UIViewController {
         // so the part outside the window adds no safe-area inset.
         collectionView.contentInset.bottom = rowOverscan
         view.addSubview(collectionView)
+        if case .home = mode, SigningExpiry.date != nil {
+            let notice = SigningNoticeLabel()
+            collectionView.addSubview(notice)
+            signingNotice = notice
+        }
         NSLayoutConstraint.activate([
             collectionView.topAnchor.constraint(equalTo: view.topAnchor),
             collectionView.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: rowOverscan),

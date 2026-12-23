@@ -1799,7 +1799,14 @@ enum SettingsContent {
                 }
             }), isBusy: { DiagnosticsReport.isSending })
         ]
-        return rows + privacyRows
+        return rows.prefix(1) + worksUntilRows + rows.dropFirst() + privacyRows
+    }
+
+    /// When a self-installed copy stops opening unless it is renewed (fork). None in a store build.
+    private static var worksUntilRows: [SettingsRowItem] {
+        guard let date = SigningExpiry.date else { return [] }
+        let value = date.formatted(.dateTime.weekday(.wide).day().month(.wide).hour().minute())
+        return [SettingsRowItem(id: "about_worksUntil", title: "Works Until", kind: .info(value: { value }))]
     }
 
     /// Lookups that name a title or person to an outside service. All off until turned on here;

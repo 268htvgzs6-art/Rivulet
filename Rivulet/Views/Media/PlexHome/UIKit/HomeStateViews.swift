@@ -225,4 +225,47 @@ final class WatchlistToastView: UIView {
     }
 }
 
+// MARK: - Signing notice (fork)
+
+/// One small line at Home's top right from two days before a self-installed copy stops opening.
+/// It lies in the page's content, so it scrolls away with the banner.
+@MainActor
+final class SigningNoticeLabel: UILabel {
+
+    private static let margin = CGPoint(x: 80, y: 60)
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isUserInteractionEnabled = false
+        font = .systemFont(ofSize: 23, weight: .semibold)
+        textColor = .white
+        shadowColor = UIColor.black.withAlphaComponent(0.6)
+        shadowOffset = CGSize(width: 0, height: 1)
+        layer.zPosition = 10
+        NotificationCenter.default.addObserver(self, selector: #selector(update),
+                                               name: UIApplication.didBecomeActiveNotification, object: nil)
+        update()
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    @objc private func update() {
+        guard let date = SigningExpiry.date, SigningExpiry.isEndingSoon(date) else {
+            isHidden = true
+            return
+        }
+        let day = date.formatted(.dateTime.weekday(.wide).day().month(.wide))
+        text = String(localized: "Rivulet works until \(day). Keep this Apple TV on while the Mac is awake.")
+        isHidden = false
+        if let superview { place(in: superview.bounds.width) }
+    }
+
+    func place(in width: CGFloat) {
+        guard !isHidden else { return }
+        let size = sizeThatFits(CGSize(width: width - 2 * Self.margin.x, height: .greatestFiniteMagnitude))
+        frame = CGRect(x: width - Self.margin.x - size.width, y: Self.margin.y, width: size.width, height: size.height)
+    }
+}
+
 // No connection banner here: one in `contentInset.top` made every row jump. `ConnectionAlert` covers offline.
