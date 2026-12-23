@@ -63,12 +63,20 @@ final class HeroButtonRowView: UIView {
         }
     }
 
+    /// The title's own page says Resume when Play picks up where you left off; so does the banner (fork).
+    var resumes = false {
+        didSet {
+            if resumes != oldValue { renderPrimaryAction() }
+        }
+    }
+
     private func renderPrimaryAction() {
         switch primaryAction {
         case .play:
-            playButton.title = String(localized: "Play")
+            let title = resumes ? String(localized: "Resume") : String(localized: "Play")
+            playButton.title = title
             playButton.iconImage = UIImage(systemName: "play.fill")
-            playButton.accessibilityLabel = String(localized: "Play")
+            playButton.accessibilityLabel = title
             watchlistButton.isHidden = false
         case .watchlist:
             playButton.title = String(localized: "Watchlist")

@@ -2581,6 +2581,7 @@ final class PlexHomeViewController: UIViewController {
         let provider = MediaProviderRegistry.shared.provider(for: item.ref.providerID)
         let canWatchlist = provider?.supportsWatchlist ?? false
         heroWatchlistRef = item.ref
+        applyMediaItemHeroResume(for: item, provider: provider, on: cell)
         // A Watchlist hero slide starts bookmarked, so the lookup below does not flash the + first.
         let likelyOnList = heroShowsList && HeroSources.isOn(.watchlist)
             && watchlistHeroItems.contains { $0.ref == item.ref }
@@ -2594,6 +2595,30 @@ final class PlexHomeViewController: UIViewController {
             cell?.overlay.setMediaItemPrimaryAction(matchedInLibrary: true, isOnWatchlist: onList,
                                                     canWatchlist: true)
         }
+    }
+
+    /// Resume on the pill when Play would pick up where you left off (fork): the slide's own state
+    /// first, then the server's, since the slide may have been read long ago.
+    private func applyMediaItemHeroResume(for item: MediaItem, provider: (any MediaProvider)?, on cell: HeroOverlayCell?) {
+        cell?.overlay.setMediaItemResumes(item.isInProgress)
+        guard let provider else { return }
+        Task { @MainActor [weak self, weak cell] in
+            let target: MediaItem?
+            switch item.kind {
+            case .movie, .episode: target = try? await provider.fullDetail(for: item.ref).item
+            default: target = await EpisodePicker.resolvePlayTarget(for: item, provider: provider)
+            }
+            guard let self, self.heroWatchlistRef == item.ref, let target else { return }
+            cell?.overlay.setMediaItemResumes(target.isInProgress)
+        }
+    }
+
+    /// The same for the slide on screen, after something was watched or marked (fork).
+    private func refreshMediaItemHeroResume() {
+        guard let hero = sectionsSnapshot.first(where: { $0.kind == .hero }),
+              let item = hero.heroMediaItems[safe: heroCurrentIndex], item.ref == heroWatchlistRef,
+              let cell = collectionView.visibleCells.lazy.compactMap({ $0 as? HeroOverlayCell }).first else { return }
+        applyMediaItemHeroResume(for: item, provider: MediaProviderRegistry.shared.provider(for: item.ref.providerID), on: cell)
     }
 
     /// The slide `applyMediaItemHeroState` last drew, so a late watchlist
@@ -3640,6 +3665,7 @@ final class PlexHomeViewController: UIViewController {
                     case .watchlist:
                         break  // playback state doesn't change what is on the watchlist
                     case .home:
+                        self.refreshMediaItemHeroResume()
                         await self.dataStore.refreshAfterWatchStateChange()
                         if self.enablePersonalizedRecommendations {
                             await self.refreshRecommendations(force: true)

@@ -47,6 +47,11 @@ final class HeroOverlayView: UIView {
     // MARK: - State
 
     private var resolvedPlayTargets: [String: PlexMetadata] = [:]
+    /// When each was read, and the ones being read now (fork).
+    private var playTargetReadAt: [String: Date] = [:]
+    private var loadingPlayTargets: Set<String> = []
+    private var playTargetGeneration = 0
+    private var watchStateObserver: AnyCancellable?
     private var resolvedForWatchlistCache: [String: PlexMetadata] = [:]
     private var isResolvingPlay = false
 
@@ -62,9 +67,18 @@ final class HeroOverlayView: UIView {
         setUpSubviews()
         wireButtonHandlers()
         observeWatchlist()
+        // Something was watched or marked: what Play starts may have moved on.
+        watchStateObserver = NotificationCenter.default.publisher(for: .plexDataNeedsRefresh)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.forgetPlayTargets() }
     }
 
     required init?(coder: NSCoder) { fatalError() }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window != nil { refreshPlayTarget() }
+    }
 
     // MARK: - Layout
 
@@ -360,6 +374,47 @@ final class HeroOverlayView: UIView {
         } else {
             buttonRow.isOnWatchlist = false
         }
+        refreshPlayTarget()
+    }
+
+    /// Reads what Play starts on the title now showing, so the pill says Resume exactly when it does
+    /// (fork). The banner's own titles come from an earlier read, often an earlier launch, whose
+    /// position may be old: Play then starts from this read too. Kept for `playTargetLifetime`.
+    private func refreshPlayTarget() {
+        guard let item = currentItem, let key = item.ratingKey else {
+            buttonRow.resumes = false
+            return
+        }
+        buttonRow.resumes = (resolvedPlayTargets[key] ?? item).isInProgress
+        let isFresh = playTargetReadAt[key].map { Date().timeIntervalSince($0) < Self.playTargetLifetime } ?? false
+        guard !isFresh, window != nil, !serverURL.isEmpty, loadingPlayTargets.insert(key).inserted else { return }
+        let generation = playTargetGeneration
+        Task { @MainActor [weak self, serverURL, authToken] in
+            let target: PlexMetadata?
+            if item.type == "show" || item.type == "season" {
+                let resolved = await HeroPlaySession.resolvePlaybackTarget(for: item, serverURL: serverURL, authToken: authToken)
+                target = resolved.ratingKey == key ? nil : resolved
+            } else {
+                target = try? await PlexNetworkManager.shared.getFullMetadata(
+                    serverURL: serverURL, authToken: authToken, ratingKey: key)
+            }
+            guard let self else { return }
+            self.loadingPlayTargets.remove(key)
+            guard generation == self.playTargetGeneration else { return self.refreshPlayTarget() }
+            guard let target else { return }
+            self.resolvedPlayTargets[key] = target
+            self.playTargetReadAt[key] = Date()
+            if self.currentItem?.ratingKey == key { self.buttonRow.resumes = target.isInProgress }
+        }
+    }
+
+    private static let playTargetLifetime: TimeInterval = 600
+
+    private func forgetPlayTargets() {
+        playTargetGeneration += 1
+        resolvedPlayTargets = [:]
+        playTargetReadAt = [:]
+        refreshPlayTarget()
     }
 
     private func handlePlay() {
@@ -521,6 +576,9 @@ final class HeroOverlayView: UIView {
         mediaItemOverlay?.setPrimaryAction(matchedInLibrary: matchedInLibrary, isOnWatchlist: isOnWatchlist,
                                            canWatchlist: canWatchlist)
     }
+
+    /// Resume or Play on the MediaItem overlay's pill (no-op in PlexMetadata mode, fork).
+    func setMediaItemResumes(_ resumes: Bool) { mediaItemOverlay?.setResumes(resumes) }
 
     private var mediaItemOverlay: MediaItemHeroOverlayView?
 }
@@ -690,6 +748,8 @@ final class MediaItemHeroOverlayView: UIView {
         self.canWatchlist = canWatchlist
         syncWatchlistCircle()
     }
+
+    func setResumes(_ resumes: Bool) { buttonRow.resumes = resumes }
 
     private var canWatchlist = true
 
