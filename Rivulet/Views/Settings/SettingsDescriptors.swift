@@ -274,7 +274,7 @@ enum SettingsDescriptorStore {
         ),
         "audioLanguage": SettingDescriptor(
             icon: "waveform",
-            description: "The audio language to play when a title has several. Original: the title's own. Plex Account: your Plex setting. Changing audio in the player updates this."
+            description: "The audio language when a title has several. Original: the title's own. Plex Account: your Plex setting. A pick in the player stays with that show or film."
         ),
         "subtitleMode": SettingDescriptor(
             icon: "captions.bubble",
@@ -282,7 +282,7 @@ enum SettingsDescriptorStore {
         ),
         "subtitleLanguage": SettingDescriptor(
             icon: "globe",
-            description: "The language subtitles are shown in."
+            description: "The language subtitles are shown in. A foreign title without it shows English ones. A pick in the player stays with that show or film."
         ),
         "subtitleSDH": SettingDescriptor(
             icon: "ear",

@@ -412,7 +412,8 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
     /// What the menu's On turns on: the showing track, else the saved language's full track.
     var subtitleOnTrackId: Int? {
         if let currentSubtitleTrackId { return currentSubtitleTrackId }
-        let language = TrackIntentStore.effectiveSubtitleIntent.language ?? TrackIntentStore.defaultSubtitleLanguage
+        let language = subtitleIntent(for: subtitleTracks).language ?? TrackIntentStore.effectiveSubtitleIntent.language
+            ?? TrackIntentStore.defaultSubtitleLanguage
         let full = SubtitleIntent.track(language: language, forced: false, hearingImpaired: false, codec: nil)
         return TrackIntentResolver.resolveSubtitle(intent: full, in: subtitleTracks)?.id
             ?? subtitleTracks.first { !$0.isForced }?.id
@@ -441,6 +442,28 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
     /// Persistence key for this item's sticky subtitle adjustments (delay and
     /// height). Shared by both, so a title carries one identity.
     var subtitleMediaKey: String { "plex:\(metadata.ratingKey ?? "unknown")" }
+
+    // MARK: Picks kept per show or film (fork, `TitleTrackMemory`)
+
+    /// The show of an episode, else the title itself.
+    private var titleTrackKey: String? {
+        switch source {
+        case .plex:
+            return (metadata.grandparentRatingKey ?? metadata.ratingKey).map { "plex:\($0)" }
+        case .provider(let playback):
+            let item = playback.item
+            return "\(item.ref.providerID):\((item.grandparentRef ?? item.ref).itemID)"
+        }
+    }
+
+    /// The title's own pick when one of `tracks` answers it, else the saved choice.
+    private func audioIntent(for tracks: [MediaTrack]) -> AudioIntent {
+        TitleTrackMemory.audio(for: titleTrackKey, in: tracks) ?? TrackIntentStore.effectiveAudioIntent
+    }
+
+    private func subtitleIntent(for tracks: [MediaTrack]) -> SubtitleIntent {
+        TitleTrackMemory.subtitle(for: titleTrackKey, in: tracks) ?? TrackIntentStore.effectiveSubtitleIntent
+    }
 
     /// The global subtitle height in stepper units. Published so the overlay
     /// re-renders on a step.
@@ -1289,7 +1312,7 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
     private func fallBackToGeneratedSubtitles() {
         guard SettingsStore.bool(Self.generatedSubtitlesFallbackKey, default: false),
               offersGeneratedSubtitles, currentSubtitleTrackId == nil, !subtitlesPickedOff,
-              TrackIntentResolver.allowsGeneratedSubtitles(intent: TrackIntentStore.effectiveSubtitleIntent,
+              TrackIntentResolver.allowsGeneratedSubtitles(intent: subtitleIntent(for: subtitleTracks),
                                                            tracks: subtitleTracks, audioLanguage: playingAudioLanguage)
         else { return }
         if case .off = carriedSubtitleSelection { return }
@@ -2615,7 +2638,7 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
             languages.append(contentsOf: languageCandidates(for: track))
         }
 
-        let audioIntent = TrackIntentStore.effectiveAudioIntent
+        let audioIntent = audioIntent(for: plexAudioTracksFromMetadata())
         if audioIntent.language != TrackLanguage.original {
             languages.append(audioIntent.language)
         } else if let main = TrackIntentResolver.resolveAudio(intent: audioIntent, in: plexAudioTracksFromMetadata()) {
@@ -2643,16 +2666,17 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
             break
         }
 
-        switch TrackIntentStore.effectiveSubtitleIntent {
+        let subtitles = plexSubtitleTracksFromMetadata()
+        switch subtitleIntent(for: subtitles) {
         case let .track(language, _, _, _) where !language.isEmpty:
             languages.append(language)
         case .off:
             break
         case .foreignAudio:
-            let audio = TrackIntentResolver.resolveAudio(intent: TrackIntentStore.effectiveAudioIntent,
-                                                         in: plexAudioTracksFromMetadata())
+            let audioTracks = plexAudioTracksFromMetadata()
+            let audio = TrackIntentResolver.resolveAudio(intent: audioIntent(for: audioTracks), in: audioTracks)
             if let track = TrackIntentResolver.resolveSubtitle(
-                intent: TrackIntentStore.effectiveSubtitleIntent, in: plexSubtitleTracksFromMetadata(),
+                intent: subtitleIntent(for: subtitles), in: subtitles,
                 audioLanguage: audio?.languageCode ?? audio?.language) {
                 languages.append(contentsOf: languageCandidates(for: track))
             }
@@ -3898,7 +3922,7 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
     private var startingTrackSelection: TrackPicks {
         let override = carriedAudioTrackId.flatMap { id in plexAudioTracksFromMetadata().contains { $0.id == id } ? id : nil }
         let start = TrackIntentResolver.startingPlexSelection(streams: metadata.Media?.first?.Part?.first?.Stream ?? [],
-                                                              audioOverride: override)
+                                                              audioOverride: override, title: titleTrackKey)
         switch carriedSubtitleSelection {
         case .off:
             return TrackPicks(audio: start.audio, subtitle: .off)
@@ -5132,17 +5156,13 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
 
     func selectAudioTrack(id: Int) {
         // Delegate the actual pipeline switch to the auto-selection helper,
-        // then persist the user's explicit choice as the saved preference so
-        // future playback sessions restore it.
+        // then keep the user's explicit choice for this show or film (fork).
         selectAudioTrackWithoutSaving(id: id)
-
-        // Picking what the intent already chooses (Original's main track) leaves it alone.
-        if let track = audioTracks.first(where: { $0.id == id }),
-           TrackIntentResolver.resolveAudio(intent: TrackIntentStore.effectiveAudioIntent, in: audioTracks)?.id != id {
-            TrackIntentStore.audioIntent = AudioIntent(from: track)
+        if let track = audioTracks.first(where: { $0.id == id }) {
+            TitleTrackMemory.picked(audio: track, in: audioTracks, for: titleTrackKey)
         }
         // Foreign Audio follows the new language, unless subtitles were turned off for this title.
-        if case .foreignAudio = TrackIntentStore.effectiveSubtitleIntent, !subtitlesPickedOff {
+        if case .foreignAudio = subtitleIntent(for: subtitleTracks), !subtitlesPickedOff {
             applyGlobalSubtitleIntent()
         }
     }
@@ -5167,8 +5187,7 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
         if aetherPlayer != nil, systemCaptionsOnMute.isActive { captionsOnMute.userPicked() }
 
         // Delegate the actual pipeline switch to the auto-selection helper,
-        // then persist the user's explicit choice as the saved preference so
-        // future playback sessions restore it.
+        // then keep the user's explicit choice for this show or film (fork).
         selectSubtitleTrackWithoutSaving(id: id)
         // Off holds for this title even where the saved mode would show subtitles.
         subtitlesPickedOff = id == nil
@@ -5178,8 +5197,8 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
             generatedSubtitlesPickedOn = metadata.ratingKey
             return
         }
-        TrackIntentStore.savePick(
-            id.flatMap { id in subtitleTracks.first { $0.id == id } }, audioLanguage: playingAudioLanguage)
+        TitleTrackMemory.picked(subtitle: id.flatMap { id in subtitleTracks.first { $0.id == id } }, in: subtitleTracks,
+                                audioLanguage: playingAudioLanguage, for: titleTrackKey)
     }
 
     // MARK: - Subtitle Search
@@ -5232,7 +5251,8 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
             guard let arrived else {
                 return showCompatibilityNotice(PlaybackNotice(title: String(localized: "Subtitles Didn't Arrive"), symbol: "captions.bubble"))
             }
-            TrackIntentStore.savePick(arrived, audioLanguage: playingAudioLanguage)
+            TitleTrackMemory.picked(subtitle: arrived, in: plexSubtitleTracksFromMetadata(),
+                                    audioLanguage: playingAudioLanguage, for: titleTrackKey)
             tracks.subtitle = .track(arrived.id)
             hideCompatibilityNotice()
             enqueueStreamWork { vm in
@@ -5374,7 +5394,8 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
     /// The server's audio pick from the account's language, while no audio language is saved (#382).
     private var plexChosenAudioStreamId: Int? {
         TrackIntentResolver.plexChosenAudioStreamID(in: metadata.Media?.first?.Part?.first?.Stream ?? [],
-                                                    hasAudioIntent: TrackIntentStore.audioIntent != nil)
+                                                    hasAudioIntent: TrackIntentStore.audioIntent != nil
+                                                        || TitleTrackMemory.audio(for: titleTrackKey, in: plexAudioTracksFromMetadata()) != nil)
     }
 
     /// Select the audio the load opened on (`startingTrackSelection`), mapped onto the merged list
@@ -5384,7 +5405,8 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
         let carried = carriedAudioTrackId != nil
         let opened = startingTrackSelection.audio.flatMap(audioTrackMatchingPlexStreamId)
         carriedAudioTrackId = nil
-        if let track = TrackIntentResolver.engineAudio(opened: opened, in: audioTracks, carried: carried) {
+        if let track = TrackIntentResolver.engineAudio(opened: opened, in: audioTracks, carried: carried,
+                                                       intent: audioIntent(for: audioTracks)) {
             selectAudioTrackWithoutSaving(id: track.id)
         } else if let id = currentAudioTrackId, audioTracks.contains(where: { $0.id == id }) {
             selectAudioTrackWithoutSaving(id: id)
@@ -5426,11 +5448,11 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
     }
 
     private func applyGlobalSubtitleIntent() {
-        // 2. Global subtitle intent, read only: no match means off for this
-        //    title, and the stored intent is kept. Only a user pick writes it.
-        let match = TrackIntentResolver.resolveSubtitle(intent: TrackIntentStore.effectiveSubtitleIntent,
-                                                        in: subtitleTracks, audioLanguage: playingAudioLanguage)
-        noteCaptions("saved choice \(TrackIntentStore.effectiveSubtitleIntent), audio \(playingAudioLanguage ?? "und"): "
+        // 2. The title's own pick, else the global subtitle intent, read only: no match
+        //    means off for this title, and what is stored is kept.
+        let intent = subtitleIntent(for: subtitleTracks)
+        let match = TrackIntentResolver.resolveSubtitle(intent: intent, in: subtitleTracks, audioLanguage: playingAudioLanguage)
+        noteCaptions("saved choice \(intent), audio \(playingAudioLanguage ?? "und"): "
             + (match.map { describeSubtitle($0.id) } ?? "off"))
         selectSubtitleTrackWithoutSaving(id: match?.id)
     }
