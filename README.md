@@ -1,6 +1,16 @@
-## About this fork (1.7.1)
+## About this fork (1.7.2)
 
 This is a community fork of [l984-451/Rivulet](https://github.com/l984-451/Rivulet), based on Rivulet 1.3.1 (129). It is not affiliated with or endorsed by Rivulet's author, and the upstream repository remains the official app. Each change is its own commit, so it can be offered upstream on its own.
+
+Changes in 1.7.2:
+
+- Player: an audio or subtitle choice made while watching stays with that show or film and no longer changes the Settings languages; Settings apply to everything else (tvOS)
+- Subtitles: when the wanted language is missing, a plain English track is shown over foreign audio; one failed font download no longer hides the other fonts, and downloaded fonts are remembered
+- Player: Skip Recap hands over to Skip Intro, and an Auto-Skip countdown waits while the video is paused (tvOS)
+- Home: Play/Pause plays the title in the banner, or a Watchlist title one of your servers has; the banner's button says Resume when it resumes (tvOS)
+- Settings: Playback is split into Audio & Subtitles, Picture & Sound, Skipping & Autoplay, and Quality & Filtering; the Subtitle Size list shows sample lines at each size (tvOS)
+- Season page: each episode's length, date and story beside its picture (tvOS)
+- Self-installed copies: Home says from two days before when the app stops opening, and Settings > About always does, read from the app's own signing profile (tvOS)
 
 Changes in 1.7.1:
 

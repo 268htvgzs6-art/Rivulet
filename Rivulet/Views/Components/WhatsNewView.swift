@@ -155,6 +155,18 @@ struct WhatsNewView: View {
     // MARK: - Changelog Data
 
     static let changelogs: [(version: String, features: [String])] = [
+        ("1.7.2 (155)", [
+            "> This is a community fork of Rivulet, not an official Rivulet release. Changes since 1.7.1 (154) are below.",
+            "Audio and subtitles you pick while watching are remembered for that show or movie, and no longer change your Settings",
+            "English subtitles show when your language is missing",
+            "Play/Pause on the remote plays the title in the Home banner, or a Watchlist title you have",
+            "The Home banner says Resume when it picks up where you left off",
+            "Season pages show each episode's length, date and story",
+            "Settings > Playback is now four short pages, and Subtitle Size shows a sample",
+            "Skip Intro no longer goes missing after Skip Recap, and the skip countdown waits while paused",
+            "Subtitle fonts you downloaded are remembered",
+            "Settings > About shows how long this copy keeps working, and Home says so two days before the end",
+        ]),
         ("1.7.1 (154)", [
             "> This is a community fork of Rivulet, not an official Rivulet release. Changes since 1.7.0 (153) are below.",
             "Removed Delete: the app can no longer delete movies, shows or episodes from your server",
