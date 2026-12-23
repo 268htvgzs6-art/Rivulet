@@ -338,7 +338,8 @@ enum TrackIntentResolver {
     ///   5. off
     ///
     /// `.foreignAudio` asks for full subtitles when `audioLanguage` is known
-    /// and differs, falling back to forced; otherwise forced only. Its codec ranks as above.
+    /// and differs, falling back to forced, then to English (fork); otherwise forced only. Its codec
+    /// ranks as above.
     static func resolveSubtitle(intent: SubtitleIntent, in tracks: [MediaTrack],
                                 audioLanguage: String? = nil) -> MediaTrack? {
         switch intent {
@@ -349,10 +350,14 @@ enum TrackIntentResolver {
             // English audio counts as not foreign either (fork): with Arabic subtitles, an
             // English title plays without them and a Japanese one gets them.
             if TrackLanguage.isForeign(audioLanguage, to: language),
-               TrackLanguage.isForeign(audioLanguage, to: TrackLanguage.english),
-               let full = resolveSubtitle(intent: .track(language: language, forced: false,
-                                                         hearingImpaired: hearingImpaired, codec: codec), in: tracks) {
-                return full
+               TrackLanguage.isForeign(audioLanguage, to: TrackLanguage.english) {
+                // No subtitles in that language: English ones, rather than none (fork).
+                for wanted in [language, TrackLanguage.english] {
+                    if let full = resolveSubtitle(intent: .track(language: wanted, forced: false,
+                                                                 hearingImpaired: hearingImpaired, codec: codec), in: tracks) {
+                        return full
+                    }
+                }
             }
             return resolveSubtitle(intent: .track(language: language, forced: true,
                                                   hearingImpaired: hearingImpaired, codec: codec), in: tracks)

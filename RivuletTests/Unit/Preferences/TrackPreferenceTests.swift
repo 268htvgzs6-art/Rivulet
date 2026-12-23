@@ -641,6 +641,20 @@ final class TrackPreferenceTests: XCTestCase {
         XCTAssertNil(TrackIntentResolver.resolveSubtitle(intent: intent, in: [sub(1, lang: "eng")], audioLanguage: nil))
     }
 
+    /// Arabic wanted over foreign audio: Arabic when the title has it, else English, else nothing (fork).
+    func testForeignAudioFallsBackToEnglishSubtitles() {
+        let intent = SubtitleIntent.foreignAudio(language: "ara", hearingImpaired: false)
+        func pick(_ subs: [MediaTrack], _ audio: String?) -> Int? {
+            TrackIntentResolver.resolveSubtitle(intent: intent, in: subs, audioLanguage: audio)?.id
+        }
+        XCTAssertEqual(pick([sub(1, lang: "eng"), sub(2, lang: "ara")], "jpn"), 2)
+        XCTAssertEqual(pick([sub(1, lang: "fra"), sub(2, lang: "eng")], "jpn"), 2)
+        XCTAssertNil(pick([sub(1, lang: "fra")], "jpn"))
+        XCTAssertNil(pick([sub(1, lang: "eng")], "eng"))
+        XCTAssertNil(pick([sub(1, lang: "eng")], "ara"))
+        XCTAssertNil(pick([sub(1, lang: "eng")], nil))
+    }
+
     func testNothingStoredMeansForeignAudio() {
         guard case .foreignAudio = TrackIntentStore.effectiveSubtitleIntent else {
             return XCTFail("default should be Foreign Audio")
