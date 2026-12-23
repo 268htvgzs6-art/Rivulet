@@ -121,7 +121,7 @@ final class MediaRatingTests: XCTestCase {
         let imdb = MediaRating(7.6, source: .imdb)
         XCTAssertEqual(MediaRating.detailRating(in: MediaRating.ordered([community, imdb]))?.source, .imdb)
         XCTAssertEqual(MediaRating.detailRating(in: MediaRating.ordered([community, tomatoes]))?.source, .unknown)
-        XCTAssertNil(MediaRating.detailRating(in: [tomatoes]))
+        XCTAssertNil(MediaRating.detailRating(in: MediaRating.ordered([tomatoes])))
         // Jellyfin and Emby with no critic score: their community rating, as their own web apps show it.
         XCTAssertEqual(MediaRating.detailRating(in: MediaRating.ordered([community]))?.value, 7.8)
         XCTAssertNil(MediaRating.detailRating(in: []))
