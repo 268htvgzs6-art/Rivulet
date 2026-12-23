@@ -24,6 +24,8 @@ final class SettingsLeftPanelView: UIView {
     private let iconView = UIImageView()
     /// The focused App Icon option's artwork, shown in place of the page tile.
     private let artworkView = UIImageView()
+    /// Sample lines at the focused Subtitle Size, shown in place of the page tile (fork).
+    private let captionSample = CaptionSampleView()
     private let descriptionLabel = UILabel()
     private let subtextLabel = UILabel()
     /// Page-level instruction shown under the icon (e.g. the reorder hint on the
@@ -57,6 +59,10 @@ final class SettingsLeftPanelView: UIView {
         artworkView.isHidden = true
         artworkView.translatesAutoresizingMaskIntoConstraints = false
         addSubview(artworkView)
+
+        captionSample.isHidden = true
+        captionSample.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(captionSample)
 
         descriptionLabel.font = Self.descriptionFont
         descriptionLabel.textColor = .secondaryLabel
@@ -93,6 +99,11 @@ final class SettingsLeftPanelView: UIView {
             artworkView.centerYAnchor.constraint(equalTo: iconContainer.centerYAnchor),
             artworkView.widthAnchor.constraint(equalTo: iconContainer.widthAnchor),
             artworkView.heightAnchor.constraint(equalTo: artworkView.widthAnchor, multiplier: 3.0 / 5.0),
+
+            captionSample.leadingAnchor.constraint(equalTo: leadingAnchor),
+            captionSample.trailingAnchor.constraint(equalTo: trailingAnchor),
+            captionSample.centerYAnchor.constraint(equalTo: centerYAnchor),
+            captionSample.heightAnchor.constraint(equalTo: captionSample.widthAnchor, multiplier: 9.0 / 16.0),
 
             iconView.centerXAnchor.constraint(equalTo: iconContainer.centerXAnchor),
             iconView.centerYAnchor.constraint(equalTo: iconContainer.centerYAnchor),
@@ -185,15 +196,24 @@ final class SettingsLeftPanelView: UIView {
     func show(id: String?, subtext: String? = nil) {
         let descriptor = id.flatMap { SettingsDescriptorStore.descriptor(for: $0) }
         let artwork = id.flatMap(Self.appIconArtwork)
+        let sampleSize = id.flatMap(Self.subtitleSize)
         UIView.transition(with: self, duration: 0.25, options: .transitionCrossDissolve) {
             self.artworkView.image = artwork
             self.artworkView.isHidden = artwork == nil
-            self.iconContainer.isHidden = artwork != nil
+            self.iconContainer.isHidden = artwork != nil || sampleSize != nil
+            self.captionSample.isHidden = sampleSize == nil
+            if let sampleSize { self.captionSample.show(sizeScale: sampleSize) }
             self.descriptionLabel.text = descriptor?.description ?? " "
             self.descriptionLabel.alpha = descriptor != nil ? 1 : 0
             self.subtextLabel.text = subtext
             self.subtextLabel.isHidden = (subtext == nil)
         }
+    }
+
+    /// The size a Subtitle Size option row (`ss_<percent>`) stands for; nil for every other row.
+    private static func subtitleSize(for id: String) -> CGFloat? {
+        guard id.hasPrefix("ss_"), let percent = Int(id.dropFirst(3)) else { return nil }
+        return CGFloat(percent) / 100
     }
 
     /// Artwork for an App Icon option row (`ai_<rawValue>`); nil for every other row.

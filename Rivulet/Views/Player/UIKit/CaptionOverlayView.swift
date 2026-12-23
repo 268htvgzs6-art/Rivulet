@@ -932,3 +932,44 @@ private final class CaptionBoxView: UIView {
         return min(max(ratio, 0.5), 2.0)
     }
 }
+
+// MARK: - Sample (fork)
+
+/// Two sample lines on a dark screen, drawn by the player's own caption box, for Settings > Subtitle Size.
+final class CaptionSampleView: UIView {
+    private static let text = "مرحبا، هذا مثال\n" + String(localized: "Sample subtitle")
+    private var box: CaptionBoxView?
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = UIColor(white: 0.12, alpha: 1)
+        layer.cornerRadius = 40
+        layer.cornerCurve = .continuous
+        clipsToBounds = true
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    /// The lines as a film shows them on this screen at `sizeScale`, in the current font, colour and brightness.
+    func show(sizeScale: CGFloat) {
+        box?.removeFromSuperview()
+        let style = CaptionAppearance.current()
+        let box = CaptionBoxView(body: .text(Self.text), style: style)
+        box.apply(pointSize: CaptionOverlayView.Metrics.pointSize(
+            presentationHeight: 1080, fontScale: style.fontScale,
+            isSystemDefault: style.isSystemDefault, sizeScale: sizeScale))
+        addSubview(box)
+        self.box = box
+        setNeedsLayout()
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard let box else { return }
+        let fitted = box.fittingSize(maxWidth: bounds.width)
+        box.frame = CGRect(x: ((bounds.width - fitted.width) / 2).rounded(.down),
+                           y: ((bounds.height - fitted.height) / 2).rounded(.down),
+                           width: fitted.width, height: fitted.height)
+    }
+}
