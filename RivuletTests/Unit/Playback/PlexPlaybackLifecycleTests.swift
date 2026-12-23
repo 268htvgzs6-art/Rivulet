@@ -466,6 +466,33 @@ final class PlexPlaybackLifecycleTests: XCTestCase {
         XCTAssertEqual(requests.events, ["playing:100", "watched:100", "paused:100", "playing:100", "stopped:100", "watched:100"])
     }
 
+    /// A recap that runs straight into the intro hands over to Skip Intro (fork).
+    func testRecapRunningIntoTheIntroHandsOver() async throws {
+        let recap = PlexMarker(id: 1, type: "recap", startTimeOffset: 0, endTimeOffset: 30000)
+        let intro = PlexMarker(id: 2, type: "intro", startTimeOffset: 30000, endTimeOffset: 60000)
+        let vm = try await player(Requests(), markers: [recap, intro], type: "episode")
+        vm.reportPlaybackState(.playing)
+        vm.checkMarkers(at: 10)
+        XCTAssertEqual(vm.activeMarker?.id, recap.id)
+        vm.checkMarkers(at: 40)
+        XCTAssertEqual(vm.activeMarker?.id, intro.id)
+        vm.checkMarkers(at: 70)
+        XCTAssertNil(vm.activeMarker)
+        XCTAssertFalse(vm.showSkipButton)
+        vm.stopPlayback()
+    }
+
+    /// An intro mark with no length does not hide the marks after it (fork).
+    func testMalformedIntroLeavesLaterMarksWorking() async throws {
+        let intro = PlexMarker(id: 2, type: "intro", startTimeOffset: 0, endTimeOffset: 0)
+        let ad = PlexMarker(id: 3, type: "commercial", startTimeOffset: 50000, endTimeOffset: 60000)
+        let vm = try await player(Requests(), markers: [intro, ad], type: "episode")
+        vm.reportPlaybackState(.playing)
+        vm.checkMarkers(at: 55)
+        XCTAssertEqual(vm.activeMarker?.id, ad.id)
+        vm.stopPlayback()
+    }
+
     func testStartupPauseRemainsSuppressed() async throws {
         let requests = Requests()
         let vm = try await player(requests)

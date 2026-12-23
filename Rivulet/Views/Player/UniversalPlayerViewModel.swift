@@ -5684,6 +5684,13 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
             return
         }
 
+        // A mark playback has left lets go before the next is looked at, so one that starts right
+        // where it ends gets its own button instead of a stale one that jumps back (fork).
+        if let active = activeMarker,
+           time < max(0, active.startTimeSeconds - markerPreviewTime) || time >= active.endTimeSeconds {
+            clearActiveMarker()
+        }
+
         // Check recap markers first — a recap precedes the intro in an
         // episode. These exist only via the IntroDB backup (Plex never emits
         // recap), so this loop is a no-op unless the backfill added one.
@@ -5710,13 +5717,8 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
         }
 
         // Check intro marker (show 5 seconds early)
-        if let intro = metadata.introMarker {
-            // Skip malformed markers where end time is not after start time
-            guard intro.endTimeSeconds > intro.startTimeSeconds else {
-                // Invalid marker data - skip this check
-                return
-            }
-
+        // A malformed one (end not after start) is passed over; the marks after it still count (fork).
+        if let intro = metadata.introMarker, intro.endTimeSeconds > intro.startTimeSeconds {
             let previewStart = max(0, intro.startTimeSeconds - markerPreviewTime)
 
             // Reset skip flag if user rewound before the marker preview window.
@@ -5826,12 +5828,14 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
 
         // No active marker: clear the pill and reset the per-marker auto-skip
         // decline/countdown so the next marker starts fresh.
-        if activeMarker != nil {
-            activeMarker = nil
-            showSkipButton = false
-            userDeclinedAutoSkip = false
-            cancelSkipCountdownTimer()
-        }
+        if activeMarker != nil { clearActiveMarker() }
+    }
+
+    private func clearActiveMarker() {
+        activeMarker = nil
+        showSkipButton = false
+        userDeclinedAutoSkip = false
+        cancelSkipCountdownTimer()
     }
 
     /// Handle when playback enters an intro marker range (or preview window)
