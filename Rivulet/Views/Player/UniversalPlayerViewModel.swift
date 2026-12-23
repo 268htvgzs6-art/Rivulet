@@ -5885,6 +5885,9 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
                     return
                 }
 
+                // Paused, the count waits with the picture (fork).
+                guard self.playbackState != .paused else { return }
+
                 self.skipCountdownSeconds -= 1
 
                 if self.skipCountdownSeconds <= 0 {
