@@ -328,6 +328,11 @@ final class HeroOverlayView: UIView {
 
     // MARK: - Buttons + handlers
 
+    /// Plays the title on screen, for the remote's Play/Pause (fork).
+    func playFromRemote() {
+        if let mediaItemOverlay, !mediaItemOverlay.isHidden { mediaItemOverlay.playFromRemote() } else { buttonRow.playFromRemote() }
+    }
+
     private func wireButtonHandlers() {
         buttonRow.onPlay = { [weak self] in self?.handlePlay() }
         buttonRow.onWatchlist = { [weak self] in
@@ -778,6 +783,8 @@ final class MediaItemHeroOverlayView: UIView {
     }
 
     // MARK: - Buttons
+
+    func playFromRemote() { buttonRow.playFromRemote() }
 
     private func wireButtons() {
         buttonRow.onPlay = { [weak self] in

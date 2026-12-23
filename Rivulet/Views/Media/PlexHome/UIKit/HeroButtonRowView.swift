@@ -262,6 +262,11 @@ final class HeroButtonRowView: UIView {
         case .watchlist: onWatchlist?()
         }
     }
+    /// The remote's Play/Pause, wherever focus rests in the hero (fork). A title with nothing to
+    /// play (its pill adds to the watchlist) ignores it.
+    func playFromRemote() {
+        if primaryAction == .play { onPlay?() }
+    }
     @objc private func watchlistTapped() { onWatchlist?() }
     @objc private func infoTapped() { onInfo?() }
     @objc private func nextTapped() { onNext?() }

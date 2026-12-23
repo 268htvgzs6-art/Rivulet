@@ -4508,6 +4508,8 @@ final class PlexHomeViewController: UIViewController {
     /// own default handling and peel an extra layer off the presentation stack,
     /// which is the same reason the player chrome tracks this flag.
     private var isHandlingPlayPausePress = false
+    /// A Watchlist tile's Play/Pause is looking for the server copy: a second press waits (fork).
+    private var isFindingOwnedCopy = false
 
     /// The physical Play/Pause button starts or resumes the focused tile,
     /// matching what Infuse and the Plex client do. Select is untouched: it
@@ -4578,8 +4580,46 @@ final class PlexHomeViewController: UIViewController {
         // one. The player itself consumes Play/Pause before it could ever reach
         // this surface, but the tile menu popup is focusless enough that being
         // explicit costs nothing.
-        guard presentedViewController == nil, entryMove?.isMoving != true, let item = focusedPlayableItem() else { return }
-        playResolvingEpisode(item)
+        guard presentedViewController == nil, entryMove?.isMoving != true else { return }
+        if let hero = focusedHero() {
+            hero.overlay.playFromRemote()
+        } else if let entry = focusedWatchlistEntry() {
+            playOwnedCopy(of: entry)
+        } else if let item = focusedPlayableItem() {
+            playResolvingEpisode(item)
+        }
+    }
+
+    /// The banner while focus is on any of its buttons: Play/Pause plays the title it shows (fork).
+    private func focusedHero() -> HeroOverlayCell? {
+        guard let focused = UIFocusSystem.focusSystem(for: collectionView)?.focusedItem as? UIView else { return nil }
+        return collectionView.visibleCells.lazy.compactMap { $0 as? HeroOverlayCell }.first { focused.isDescendant(of: $0) }
+    }
+
+    /// The Watchlist title behind the focused tile, on Home's row or the Watchlist page (fork).
+    private func focusedWatchlistEntry() -> PlexWatchlistItem? {
+        for case let row as ShelfRowCell in collectionView.visibleCells {
+            guard let itemIndex = row.focusedItemIndex(), let rowIndexPath = collectionView.indexPath(for: row),
+                  let section = sectionsSnapshot[safe: rowIndexPath.section], section.kind == .watchlist else { continue }
+            return section.watchlistItems[safe: itemIndex]
+        }
+        guard let indexPath = TileLongPress.focusedCell(in: collectionView),
+              let section = sectionsSnapshot[safe: indexPath.section], section.kind == .watchlistGrid else { return nil }
+        return section.watchlistItems[safe: indexPath.item]
+    }
+
+    /// Plays the copy one of the servers holds; a title none of them has does nothing (fork).
+    private func playOwnedCopy(of entry: PlexWatchlistItem) {
+        guard !isFindingOwnedCopy else { return }
+        isFindingOwnedCopy = true
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            let item = await self.buildWatchlistMediaItems(from: [entry]).first?.item
+            self.isFindingOwnedCopy = false
+            guard let item, item.ref.providerID != TMDBMediaMapper.providerID, let playable = self.playableItem(item),
+                  self.presentedViewController == nil, self.focusedWatchlistEntry()?.id == entry.id else { return }
+            self.playResolvingEpisode(playable)
+        }
     }
 
     /// A show or a season has no playable media of its own, so Play has to
@@ -4635,10 +4675,8 @@ final class PlexHomeViewController: UIViewController {
     }
 
     /// Per-shelf-kind resolution of a focused tile index to a playable item.
-    /// The state, prompt and hero kinds have no items at all; the watchlist is
-    /// backed by PlexWatchlistItem rather than MediaItem and its entries are
-    /// Discover metadata that need not exist on the server, so neither can
-    /// produce a play target here.
+    /// The state, prompt and hero kinds have no items at all, and the hero and the
+    /// watchlist are answered before this (`playFocusedTile`).
     private func playableShelfItem(section: HomeSectionData, itemIndex: Int) -> MediaItem? {
         switch section.kind {
         case .continueWatching, .recentlyAdded, .recommendations, .discoverList:
